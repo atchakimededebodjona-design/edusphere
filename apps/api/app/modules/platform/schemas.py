@@ -154,6 +154,8 @@ class PlatformPartnerOut(BaseModel):
     enrollment_count: int
     # Commissions (migration 0031) : % du HT des abonnements payés par ses écoles.
     commission_rate: Decimal
+    # Suspension (migration 0037) : date du dernier changement de statut, NULL s'il n'a jamais changé.
+    status_updated_at: datetime | None = None
 
 
 class PlatformPartnerCreate(BaseModel):

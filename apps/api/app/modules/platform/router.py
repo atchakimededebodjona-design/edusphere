@@ -240,6 +240,7 @@ def _partner_out(partner: Partner, enrollment_count: int) -> PlatformPartnerOut:
         created_at=partner.created_at,
         enrollment_count=enrollment_count,
         commission_rate=partner.commission_rate,
+        status_updated_at=partner.status_updated_at,
     )
 
 
@@ -253,6 +254,22 @@ async def list_platform_partners(db: DbSession, page: Page = 1, page_size: PageS
     return PlatformPartnersPage(
         items=[_partner_out(partner, count) for partner, count in rows], **_page_meta(page, page_size, total)
     )
+
+
+# --- Suspension d'un partenaire (2026-12-01, migration 0037) ---------------------------------------
+PartnerManager = Annotated[User, Depends(require_permission("platform.partners.manage"))]
+
+
+@router.post("/platform/partners/{partner_id}/suspend", response_model=PlatformPartnerOut)
+async def suspend_platform_partner(partner_id: uuid.UUID, db: DbSession, actor: PartnerManager) -> PlatformPartnerOut:
+    partner, count = await service.set_partner_suspended(db, actor.id, partner_id, suspended=True)
+    return _partner_out(partner, count)
+
+
+@router.post("/platform/partners/{partner_id}/reactivate", response_model=PlatformPartnerOut)
+async def reactivate_platform_partner(partner_id: uuid.UUID, db: DbSession, actor: PartnerManager) -> PlatformPartnerOut:
+    partner, count = await service.set_partner_suspended(db, actor.id, partner_id, suspended=False)
+    return _partner_out(partner, count)
 
 
 @router.post(
