@@ -2,13 +2,14 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy import select
 
 from app.core.permissions import DbSession, require_permission, require_platform_admin
 from app.core.tenancy import set_platform_wide_context
 from app.modules.auth.schemas import UserOut
 from app.modules.organizations.schemas import OrganizationOut
-from app.modules.partners.models import ACQUISITION_SOURCE_PLATFORM_OWNER, Partner
-from app.modules.platform import accounts, service
+from app.modules.partners.models import ACQUISITION_SOURCE_PLATFORM_OWNER, Partner, PartnerSchoolEnrollment
+from app.modules.platform import accounts, school_status, service
 from app.modules.platform.schemas import (
     PlatformAccountDelete,
     PlatformAccountOut,
@@ -105,6 +106,7 @@ def _school_item(school: School, source: str | None, student_count: int, active_
         organization_id=school.organization_id,
         slug=school.slug,
         created_at=school.created_at,
+        deactivated_at=school.deactivated_at,
         acquisition_source=source,
         student_count=student_count,
         active_student_count=active_student_count,
@@ -254,6 +256,30 @@ async def list_platform_partners(db: DbSession, page: Page = 1, page_size: PageS
     return PlatformPartnersPage(
         items=[_partner_out(partner, count) for partner, count in rows], **_page_meta(page, page_size, total)
     )
+
+
+# --- Désactivation d'une école (2026-12-01, migration 0038) — voir platform/school_status.py -------
+SchoolManager = Annotated[User, Depends(require_permission("platform.schools.manage"))]
+
+
+async def _school_after(db: DbSession, school: School) -> PlatformSchoolListItem:
+    source = await db.scalar(
+        select(PartnerSchoolEnrollment.acquisition_source).where(PartnerSchoolEnrollment.school_id == school.id)
+    )
+    total, active = (await service.student_counts_by_school(db, [school.id])).get(school.id, (0, 0))
+    return _school_item(school, source, total, active)
+
+
+@router.post("/platform/schools/{school_id}/deactivate", response_model=PlatformSchoolListItem)
+async def deactivate_platform_school(school_id: uuid.UUID, db: DbSession, actor: SchoolManager) -> PlatformSchoolListItem:
+    school, _closed = await school_status.set_school_deactivated(db, actor.id, school_id, deactivated=True)
+    return await _school_after(db, school)
+
+
+@router.post("/platform/schools/{school_id}/reactivate", response_model=PlatformSchoolListItem)
+async def reactivate_platform_school(school_id: uuid.UUID, db: DbSession, actor: SchoolManager) -> PlatformSchoolListItem:
+    school, _closed = await school_status.set_school_deactivated(db, actor.id, school_id, deactivated=False)
+    return await _school_after(db, school)
 
 
 # --- Suspension d'un partenaire (2026-12-01, migration 0037) ---------------------------------------

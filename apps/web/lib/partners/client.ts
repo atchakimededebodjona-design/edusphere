@@ -17,6 +17,8 @@ export type PartnerSchool = {
   organization_name: string;
   enrolled_at: string;
   status: string;
+  /** 2026-12-01 — école désactivée par la plateforme (migration 0038) ; null = en service. */
+  school_deactivated_at: string | null;
   // Agrégats uniquement (COUNT côté API) — jamais de donnée individuelle d'élève.
   student_count: number;
   active_student_count: number;

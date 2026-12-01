@@ -27,10 +27,17 @@ class TeacherScope:
 
 
 async def _teacher_school_ids(db: AsyncSession, user: User) -> set[uuid.UUID]:
+    # 2026-12-01 — sans les écoles désactivées par la plateforme (schools/status.py).
     result = await db.execute(
         select(UserRole.school_id)
         .join(Role, Role.id == UserRole.role_id)
-        .where(UserRole.user_id == user.id, Role.code == "TEACHER", UserRole.school_id.isnot(None))
+        .join(School, School.id == UserRole.school_id)
+        .where(
+            UserRole.user_id == user.id,
+            Role.code == "TEACHER",
+            UserRole.school_id.isnot(None),
+            School.deactivated_at.is_(None),
+        )
     )
     return {row[0] for row in result.all()}
 

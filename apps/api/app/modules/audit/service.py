@@ -46,6 +46,9 @@ ACTION_SUBSCRIPTION_PAYMENT_ANOMALY = "subscription_payment.anomaly"
 ACTION_PARTNER_COMMISSION_ACCRUED = "partner_commission.accrued"
 ACTION_PARTNER_COMMISSION_PAID = "partner_commission.paid"
 ACTION_PARTNER_COMMISSION_CANCELLED = "partner_commission.cancelled"
+# Désactivation d'une école par la plateforme (platform/school_status.py, migration 0038).
+ACTION_SCHOOL_DEACTIVATED = "school.deactivated"
+ACTION_SCHOOL_REACTIVATED = "school.reactivated"
 
 ENTITY_PAYMENT = "Payment"
 ENTITY_STUDENT_FEE = "StudentFee"
@@ -60,6 +63,7 @@ ENTITY_SUBSCRIPTION_INVOICE = "SubscriptionInvoice"
 ENTITY_SUBSCRIPTION_PAYMENT = "SubscriptionPayment"
 ENTITY_SUBSCRIPTION_PERIOD = "SchoolSubscriptionPeriod"
 ENTITY_PARTNER_COMMISSION = "PartnerCommission"
+ENTITY_SCHOOL = "School"
 
 
 async def record_audit_event(

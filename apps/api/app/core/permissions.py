@@ -12,6 +12,7 @@ from app.core.security import decode_access_token
 from app.core.tenancy import apply_tenant_context
 from app.db.session import get_db
 from app.modules.rbac.models import Permission, Role, RolePermission, UserRole
+from app.modules.schools.models import School
 from app.modules.users.models import User
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=False)
@@ -75,6 +76,7 @@ async def get_scoped_permission_codes(
     (la policy générique `{table}_tenant_isolation` est basée sur l'organisation, pas l'école) —
     ce contrôle applicatif est donc la seule ligne de défense réelle ici.
     """
+    organization_id, school_id = await _usable_scope(db, organization_id, school_id)
     stmt = (
         select(Permission.code)
         .join(RolePermission, RolePermission.permission_id == Permission.id)
@@ -84,6 +86,20 @@ async def get_scoped_permission_codes(
     )
     result = await db.execute(stmt)
     return {row[0] for row in result.all()}
+
+
+async def _usable_scope(
+    db: AsyncSession, organization_id: uuid.UUID | None, school_id: uuid.UUID | None
+) -> tuple[uuid.UUID | None, uuid.UUID | None]:
+    """2026-12-01 (migration 0038) — école désactivée par la plateforme : plus aucun rôle d'école ni
+    d'organisation ne s'y applique ; seuls les rôles globaux de la plateforme restent (portée vide).
+    Ne fait que RETIRER des droits : la règle de portée elle-même (`_scope_conditions`) est inchangée.
+    Voir app/modules/schools/status.py."""
+    if school_id is not None:
+        deactivated_at = await db.scalar(select(School.deactivated_at).where(School.id == school_id))
+        if deactivated_at is not None:
+            return None, None
+    return organization_id, school_id
 
 
 def _scope_conditions(organization_id: uuid.UUID | None, school_id: uuid.UUID | None) -> list[ColumnElement[bool]]:
@@ -109,6 +125,7 @@ async def get_scoped_role_codes(
     portée que `get_scoped_permission_codes` (global, org-wide, école précise). Caisse scolaire :
     sert à imposer une règle propre à un rôle (ex. CAISSIER = espèces uniquement) dans l'école
     concernée, jamais déduite d'un champ libre ou d'un nom."""
+    organization_id, school_id = await _usable_scope(db, organization_id, school_id)
     stmt = (
         select(Role.code)
         .join(UserRole, UserRole.role_id == Role.id)
@@ -133,13 +150,15 @@ async def roles_grant_permission(db: AsyncSession, role_codes: set[str], permiss
 
 
 async def get_all_permission_codes(db: AsyncSession, user: User) -> set[str]:
-    """Union des permissions accessibles à `user`, toutes portées confondues (utilisé par /me)."""
+    """Union des permissions accessibles à `user`, toutes portées confondues (utilisé par /me).
+    2026-12-01 — sans les rôles scopés à une école désactivée (app/modules/schools/status.py)."""
     stmt = (
         select(Permission.code)
         .join(RolePermission, RolePermission.permission_id == Permission.id)
         .join(Role, Role.id == RolePermission.role_id)
         .join(UserRole, UserRole.role_id == Role.id)
-        .where(UserRole.user_id == user.id)
+        .outerjoin(School, School.id == UserRole.school_id)
+        .where(UserRole.user_id == user.id, School.deactivated_at.is_(None))
     )
     result = await db.execute(stmt)
     return {row[0] for row in result.all()}

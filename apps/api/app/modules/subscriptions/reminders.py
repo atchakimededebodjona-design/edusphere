@@ -214,7 +214,8 @@ async def run_subscription_reminders(
     for school_id in school_ids:
         await set_platform_wide_context(db)
         school = await db.get(School, school_id)
-        if school is None:
+        # 2026-12-01 — aucune relance pour une école désactivée par la plateforme (schools/status.py).
+        if school is None or school.deactivated_at is not None:
             await db.rollback()
             continue
         await _process_school(db, school, now, result)

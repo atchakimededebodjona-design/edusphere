@@ -23,6 +23,8 @@ class PartnerSchoolOut(BaseModel):
     organization_name: str
     enrolled_at: datetime
     status: str
+    # 2026-12-01 — école désactivée par la plateforme (migration 0038) ; NULL = en service.
+    school_deactivated_at: datetime | None = None
     # Agrégats uniquement (COUNT) sur les écoles de CE partenaire — jamais de donnée individuelle.
     student_count: int
     active_student_count: int
