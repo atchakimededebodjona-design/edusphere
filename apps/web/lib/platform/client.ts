@@ -123,6 +123,8 @@ export type PlatformPartner = {
   enrollment_count: number;
   // Commissions (migration 0031) : % du HT des abonnements payés par ses écoles.
   commission_rate: string;
+  /** Suspension (migration 0037) : date du dernier changement de statut, null s'il n'a jamais changé. */
+  status_updated_at: string | null;
 };
 
 export type PlatformPartnerCreate = {
@@ -190,6 +192,14 @@ export function deletePlatformAccount(id: string, confirmEmail: string): Promise
 export async function listPlatformPartners(page = 1, pageSize = 20): Promise<Page<PlatformPartner>> {
   const response = await apiFetch(`/api/v1/platform/partners${pageQuery(page, pageSize)}`);
   return response.json();
+}
+
+/** 2026-12-01 — suspension d'un partenaire : son espace est fermé et aucune commission n'est créée
+ * pendant la suspension ; ses écoles ne sont pas touchées. Répéter l'action est sans effet. */
+export async function setPlatformPartnerSuspended(partnerId: string, suspended: boolean): Promise<PlatformPartner> {
+  const verb = suspended ? "suspend" : "reactivate";
+  const response = await apiFetch(`/api/v1/platform/partners/${encodeURIComponent(partnerId)}/${verb}`, { method: "POST" });
+  return (await response.json()) as PlatformPartner;
 }
 
 export async function createPlatformPartner(payload: PlatformPartnerCreate): Promise<PlatformPartnerCreated> {

@@ -1,3 +1,4 @@
+import logging
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -17,6 +18,8 @@ from app.modules.organizations.models import Organization
 from app.modules.partners.models import (
     ACQUISITION_SOURCE_PARTNER,
     ACQUISITION_SOURCE_PLATFORM_OWNER,
+    PARTNER_STATUS_ACTIVE,
+    PARTNER_STATUS_SUSPENDED,
     Partner,
     PartnerSchoolEnrollment,
 )
@@ -39,6 +42,8 @@ from app.modules.rbac.models import Role, UserRole
 from app.modules.schools.models import School
 from app.modules.students.models import Student
 from app.modules.users.models import User
+
+logger = logging.getLogger(__name__)
 
 # Même durée que users/service.py::PASSWORD_RESET_TOKEN_EXPIRE_MINUTES (invitation par lien de
 # réinitialisation) — pas de dépendance croisée pour une seule constante.
@@ -589,6 +594,34 @@ async def list_partners(db: AsyncSession, page: int, page_size: int) -> tuple[li
         .limit(page_size)
     )
     return [(partner, int(count)) for partner, count in result.all()], await _count(db, Partner)
+
+
+async def set_partner_suspended(
+    db: AsyncSession, actor_id: uuid.UUID, partner_id: uuid.UUID, suspended: bool
+) -> tuple[Partner, int]:
+    """Suspend ou réactive un partenaire (2026-12-01). Suspendu : son espace lui est fermé
+    (partners/service.py::get_own_partner) et aucune commission n'est créée pour un paiement confirmé
+    pendant la suspension (commissions/service.py). Ses écoles ne sont pas touchées, et son compte peut
+    toujours se connecter : il lit le motif dans son espace. Répéter la même action est sans effet."""
+    await set_platform_wide_context(db)
+    partner = (
+        await db.execute(select(Partner).where(Partner.id == partner_id).with_for_update())
+    ).scalar_one_or_none()
+    if partner is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Partner not found")
+    target = PARTNER_STATUS_SUSPENDED if suspended else PARTNER_STATUS_ACTIVE
+    if partner.status != target:
+        partner.status = target
+        partner.status_updated_at = datetime.now(timezone.utc)
+        partner.status_updated_by = actor_id
+    await db.commit()
+    await set_platform_wide_context(db)
+    await db.refresh(partner)
+    count = await db.scalar(
+        select(func.count()).select_from(PartnerSchoolEnrollment).where(PartnerSchoolEnrollment.partner_id == partner.id)
+    )
+    logger.info("Partenaire %s %s par la plateforme (par %s).", partner.id, "suspendu" if suspended else "réactivé", actor_id)
+    return partner, int(count or 0)
 
 
 async def create_partner(db: AsyncSession, payload: PlatformPartnerCreate) -> tuple[Partner, User, str | None]:

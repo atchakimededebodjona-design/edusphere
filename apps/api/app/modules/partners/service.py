@@ -34,6 +34,12 @@ from app.modules.schools.models import School
 from app.modules.users.models import User
 
 
+# 2026-12-01 — affiché tel quel dans l'espace partenaire (toutes ses pages passent par ici).
+SUSPENDED_PARTNER_DETAIL = (
+    "Votre compte partenaire est suspendu. Contactez EduLinkage : +228 70 95 03 43 ou bigtechcorpdigital@gmail.com."
+)
+
+
 async def get_own_partner(db: AsyncSession, current_user_id: uuid.UUID) -> Partner:
     """Partenaire du compte authentifié. 404 si ce compte n'a pas de fiche partenaire (ex. un
     SUPER_ADMIN, qui détient les permissions `partner.*` par convention du catalogue mais n'est
@@ -44,7 +50,7 @@ async def get_own_partner(db: AsyncSession, current_user_id: uuid.UUID) -> Partn
     if partner is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No partner profile for this account")
     if partner.status != PARTNER_STATUS_ACTIVE:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Partner account is suspended")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=SUSPENDED_PARTNER_DETAIL)
     return partner
 
 

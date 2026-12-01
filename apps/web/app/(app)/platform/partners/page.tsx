@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/Dialog";
 import { TextField, controlClass } from "@/components/ui/Field";
 import { Alert, Badge, Card } from "@/components/ui/Surface";
 import { toErrorMessage } from "@/lib/api/useAsyncData";
 import { useAuth } from "@/lib/auth/useAuth";
 import { platformCommissions } from "@/lib/commissions/client";
-import { createPlatformPartner, listPlatformPartners, type PlatformPartner } from "@/lib/platform/client";
+import { createPlatformPartner, listPlatformPartners, setPlatformPartnerSuspended, type PlatformPartner } from "@/lib/platform/client";
 import { formatDate, PlatformListPage } from "../PlatformListPage";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -148,9 +149,80 @@ function CommissionRateCell({ partner, canManage, onSaved }: { partner: Platform
   );
 }
 
+/** 2026-12-01 — statut du partenaire, et suspension / réactivation par la plateforme. */
+function PartnerStatusCell({ partner, canManage, onSaved }: { partner: PlatformPartner; canManage: boolean; onSaved: () => void }) {
+  const active = partner.status === "ACTIVE";
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function apply() {
+    setBusy(true);
+    setError(null);
+    try {
+      await setPlatformPartnerSuspended(partner.id, active);
+      setConfirming(false);
+      onSaved();
+    } catch (err) {
+      setError(toErrorMessage(err));
+      setConfirming(false);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <Badge tone={active ? "success" : "neutral"}>{active ? "Actif" : "Suspendu"}</Badge>
+      {!active && partner.status_updated_at && (
+        <span className="text-xs text-slate-600">depuis le {formatDate(partner.status_updated_at)}</span>
+      )}
+      {canManage && (
+        <Button
+          type="button"
+          size="sm"
+          variant={active ? "quietDanger" : "quiet"}
+          onClick={() => {
+            setError(null);
+            setConfirming(true);
+          }}
+        >
+          {active ? "Suspendre" : "Réactiver"}
+        </Button>
+      )}
+      {error && (
+        <span role="alert" className="w-full text-xs font-medium text-red-700">
+          {error}
+        </span>
+      )}
+      <ConfirmDialog
+        open={confirming}
+        title={active ? `Suspendre ${partner.display_name} ?` : `Réactiver ${partner.display_name} ?`}
+        message={
+          active ? (
+            <>
+              Le partenaire pourra toujours se connecter, mais son espace sera fermé avec un message l&apos;invitant à
+              contacter EduLinkage. Aucune commission ne sera créée pour les paiements confirmés pendant la suspension.
+              Ses écoles continuent normalement.
+            </>
+          ) : (
+            <>Le partenaire retrouve son espace. Les paiements confirmés à partir de maintenant lui ouvrent de nouveau droit à commission.</>
+          )
+        }
+        confirmLabel={active ? "Suspendre" : "Réactiver"}
+        tone={active ? "danger" : "primary"}
+        busy={busy}
+        onConfirm={apply}
+        onCancel={() => setConfirming(false)}
+      />
+    </span>
+  );
+}
+
 export default function PlatformPartnersPage() {
   const { permissions } = useAuth();
   const canManageCommissions = permissions.includes("platform.commissions.manage");
+  const canManagePartners = permissions.includes("platform.partners.manage");
   const [reloadKey, setReloadKey] = useState(0);
   return (
     <PlatformListPage<PlatformPartner>
@@ -164,7 +236,9 @@ export default function PlatformPartnersPage() {
         { header: "Email", mobile: "full", render: (partner) => <span className="break-all">{partner.email ?? "—"}</span> },
         {
           header: "Statut",
-          render: (partner) => <Badge tone={partner.status === "ACTIVE" ? "success" : "neutral"}>{partner.status === "ACTIVE" ? "Actif" : "Suspendu"}</Badge>,
+          render: (partner) => (
+            <PartnerStatusCell partner={partner} canManage={canManagePartners} onSaved={() => setReloadKey((k) => k + 1)} />
+          ),
         },
         { header: "Écoles inscrites", align: "right", render: (partner) => String(partner.enrollment_count) },
         {
