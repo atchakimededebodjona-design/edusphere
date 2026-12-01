@@ -101,17 +101,18 @@ async def create_student_account(
     # elle. Reposé avant de relire et de modifier la fiche, qui reste protégée par RLS.
     await apply_tenant_context(db, current_user.id)
 
-    student = await db.get(Student, student_id)
-    if student is None:  # supprimé entre-temps
+    current = await db.get(Student, student_id)
+    if current is None:  # supprimé entre-temps
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student not found")
     if (
         await db.scalar(
-            select(Student.id).where(Student.user_id == user.id, Student.id != student.id)
+            select(Student.id).where(Student.user_id == user.id, Student.id != current.id)
         )
         is not None
     ):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=ACCOUNT_TAKEN_DETAIL)
-    student.user_id = user.id
+    current.user_id = user.id
+    user_id = user.id
     try:
         await db.commit()
     except IntegrityError as exc:  # index unique partiel uq_students_user_id (course concurrente)
@@ -119,9 +120,10 @@ async def create_student_account(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=ACCOUNT_TAKEN_DETAIL
         ) from exc
-    user = await db.get(User, user.id)
-    assert user is not None
-    return StudentAccountCreated(account=_account_out(user), dev_reset_token=dev_reset_token)
+    linked = await db.get(User, user_id)
+    if linked is None:  # pragma: no cover — le compte vient d'être créé ou rattaché
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    return StudentAccountCreated(account=_account_out(linked), dev_reset_token=dev_reset_token)
 
 
 @router.delete("/students/{student_id}/account", status_code=status.HTTP_204_NO_CONTENT)
