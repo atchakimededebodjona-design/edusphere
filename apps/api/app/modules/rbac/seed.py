@@ -362,3 +362,18 @@ SCHOOLS_PLATFORM_ROLE_PERMISSIONS: dict[str, list[str]] = {
     "SUPER_ADMIN": list(SCHOOLS_PLATFORM_PERMISSIONS.keys()),
     "PLATFORM_OWNER": list(SCHOOLS_PLATFORM_PERMISSIONS.keys()),
 }
+
+# --- Emploi du temps (migration 0040, demande du 2026-12-01) ---------------------------------------
+# Semaine type par classe, répétée toute l'année scolaire. Saisie : administration et direction.
+# Lecture : administration, direction, personnel. Enseignants, élèves et parents le consultent par
+# leurs propres espaces (aucune permission scolaire nécessaire, voir modules/timetable).
+TIMETABLE_PERMISSIONS: dict[str, str] = {
+    "timetable.read": "Consulter l'emploi du temps de l'école",
+    "timetable.manage": "Créer et modifier l'emploi du temps de l'école",
+}
+TIMETABLE_ROLE_PERMISSIONS: dict[str, list[str]] = {
+    "SUPER_ADMIN": list(TIMETABLE_PERMISSIONS.keys()),
+    "SCHOOL_ADMIN": list(TIMETABLE_PERMISSIONS.keys()),
+    "DIRECTOR": list(TIMETABLE_PERMISSIONS.keys()),
+    "STAFF": ["timetable.read"],
+}

@@ -181,6 +181,8 @@ SCHOOL_DOMAIN_PREFIXES = (
     "roles.",
     "announcements.",
     "audit.",
+    # 2026-12-01 — emploi du temps (domaine scolaire, migration 0040).
+    "timetable.",
     # Phase 29, lot A — abonnement de l'école (domaine scolaire).
     "subscriptions.",
 )

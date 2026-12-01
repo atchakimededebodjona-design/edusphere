@@ -26,6 +26,7 @@ export const SCHOOL_MENU: MenuGroup[] = [
     items: [
       { href: "/students", label: "Élèves", icon: "student", permission: "students.read" },
       { href: "/promotions", label: "Réinscriptions", icon: "repeat", permission: "students.manage" },
+      { href: "/timetable", label: "Emploi du temps", icon: "clock", permission: "timetable.read", short: "Horaires" },
       { href: "/attendance", label: "Présences", icon: "checkSquare", permission: "attendance.read" },
       { href: "/grades", label: "Notes", icon: "chart", permission: "grades.read" },
       { href: "/report-cards", label: "Bulletins", icon: "fileText", permission: "report_cards.read" },
@@ -104,6 +105,7 @@ export const TEACHER_MENU: MenuGroup[] = [
   {
     title: "Mes classes",
     items: [
+      { href: "/teacher/timetable", label: "Emploi du temps", icon: "clock", short: "Horaires" },
       { href: "/teacher/classes", label: "Mes classes", icon: "board", short: "Classes" },
       { href: "/teacher/students", label: "Mes élèves", icon: "student", short: "Élèves" },
       { href: "/teacher/attendance", label: "Présences", icon: "checkSquare", short: "Appel" },
@@ -138,6 +140,7 @@ export const STUDENT_MENU: MenuGroup[] = [
     title: null,
     items: [
       { href: "/student", label: "Tableau de bord", icon: "grid", short: "Accueil" },
+      { href: "/student/timetable", label: "Emploi du temps", icon: "clock", short: "Horaires" },
       { href: "/student/grades", label: "Mes notes", icon: "chart", short: "Notes" },
       { href: "/student/fees", label: "Mes frais", icon: "wallet", short: "Frais" },
       { href: "/student/notifications", label: "Notifications", icon: "bell" },
@@ -179,9 +182,9 @@ const BOTTOM_PRIORITY: Record<string, string[]> = {
   accountant: ["/dashboard", "/fees", "/payments", "/fees/overdue"],
   platform: ["/dashboard", "/platform/schools", "/platform/subscription-invoices", "/platform/accounts"],
   partner: ["/partner", "/partner/schools", "/partner/commissions", "/partner/accounts"],
-  teacher: ["/teacher", "/teacher/attendance", "/teacher/grades", "/teacher/students"],
+  teacher: ["/teacher", "/teacher/timetable", "/teacher/attendance", "/teacher/grades", "/teacher/students"],
   parent: ["/parent", "/parent/children", "/parent/notifications"],
-  student: ["/student", "/student/grades", "/student/fees", "/student/notifications"],
+  student: ["/student", "/student/timetable", "/student/grades", "/student/fees", "/student/notifications"],
 };
 
 const BOTTOM_SIZE = 4;

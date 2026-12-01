@@ -13,12 +13,14 @@ import { ChildAttendance } from "@/app/parent/children/[id]/ChildAttendance";
 import { ChildGrades } from "@/app/parent/children/[id]/ChildGrades";
 import { ChildReportCards } from "@/app/parent/children/[id]/ChildReportCards";
 import { ChildFees } from "@/app/parent/children/[id]/ChildFees";
+import { ChildTimetable } from "@/app/parent/children/[id]/ChildTimetable";
 
-type TabKey = "attendance" | "grades" | "report-cards" | "fees";
+type TabKey = "attendance" | "grades" | "report-cards" | "fees" | "timetable";
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: "attendance", label: "Présence" },
   { key: "grades", label: "Notes" },
+  { key: "timetable", label: "Emploi du temps" },
   { key: "report-cards", label: "Bulletins" },
   { key: "fees", label: "Frais" },
 ];
@@ -88,6 +90,7 @@ export default function ChildDetailPage() {
         <TabPanel id={tabsId} active={tab}>
           {tab === "attendance" && <ChildAttendance studentId={child.id} />}
           {tab === "grades" && <ChildGrades studentId={child.id} />}
+          {tab === "timetable" && <ChildTimetable studentId={child.id} />}
           {tab === "report-cards" && (
             <ChildReportCards studentId={child.id} studentLabel={`${child.first_name}_${child.last_name}`} />
           )}
