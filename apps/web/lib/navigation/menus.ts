@@ -17,7 +17,7 @@ export type MenuItem = {
 
 export type MenuGroup = { title: string | null; items: MenuItem[] };
 
-export type Space = "school" | "platform" | "partner" | "teacher" | "parent";
+export type Space = "school" | "platform" | "partner" | "teacher" | "parent" | "student";
 
 export const SCHOOL_MENU: MenuGroup[] = [
   { title: null, items: [{ href: "/dashboard", label: "Tableau de bord", icon: "grid", short: "Accueil" }] },
@@ -132,12 +132,26 @@ export const PARENT_MENU: MenuGroup[] = [
   },
 ];
 
+// 2026-12-01 — espace élève (migration 0039) : notes et moyennes, frais scolaires, annonces.
+export const STUDENT_MENU: MenuGroup[] = [
+  {
+    title: null,
+    items: [
+      { href: "/student", label: "Tableau de bord", icon: "grid", short: "Accueil" },
+      { href: "/student/grades", label: "Mes notes", icon: "chart", short: "Notes" },
+      { href: "/student/fees", label: "Mes frais", icon: "wallet", short: "Frais" },
+      { href: "/student/notifications", label: "Notifications", icon: "bell" },
+    ],
+  },
+];
+
 export const MENUS: Record<Space, MenuGroup[]> = {
   school: SCHOOL_MENU,
   platform: PLATFORM_MENU,
   partner: PARTNER_MENU,
   teacher: TEACHER_MENU,
   parent: PARENT_MENU,
+  student: STUDENT_MENU,
 };
 
 /** Menu réduit aux entrées permises ; les groupes vides disparaissent. */
@@ -167,6 +181,7 @@ const BOTTOM_PRIORITY: Record<string, string[]> = {
   partner: ["/partner", "/partner/schools", "/partner/commissions", "/partner/accounts"],
   teacher: ["/teacher", "/teacher/attendance", "/teacher/grades", "/teacher/students"],
   parent: ["/parent", "/parent/children", "/parent/notifications"],
+  student: ["/student", "/student/grades", "/student/fees", "/student/notifications"],
 };
 
 const BOTTOM_SIZE = 4;
@@ -216,6 +231,7 @@ export function roleLabel(space: Space, codes: string[]): string {
   if (space === "partner") return "Partenaire";
   if (space === "teacher") return "Enseignant";
   if (space === "parent") return "Parent";
+  if (space === "student") return "Élève";
   for (const code of ["SCHOOL_ADMIN", "DIRECTOR", "ACCOUNTANT", "CAISSIER", "STAFF", "TEACHER"]) {
     if (codes.includes(code)) return ROLE_LABELS[code];
   }

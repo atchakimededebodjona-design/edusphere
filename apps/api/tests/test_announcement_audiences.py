@@ -90,5 +90,7 @@ async def test_staff_audience_is_refused_for_classes(client: AsyncClient) -> Non
     )
     assert refused["status"] == 400
     assert refused["body"]["detail"] == "The STAFF audience is only available for the whole school"
-    unknown = await _announce(client, ctx["school"]["id"], ctx["admin_headers"], target_type="SCHOOL", audience="STUDENTS")
+    # 2026-12-01 — STUDENTS est devenu un destinataire valide (espace élève, migration 0039) :
+    # une valeur réellement inconnue reste refusée.
+    unknown = await _announce(client, ctx["school"]["id"], ctx["admin_headers"], target_type="SCHOOL", audience="VISITORS")
     assert unknown["status"] == 422

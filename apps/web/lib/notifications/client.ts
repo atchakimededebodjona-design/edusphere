@@ -30,7 +30,8 @@ export type NotificationList = {
 export type AnnouncementTargetType = "SCHOOL" | "CLASS";
 // 2026-11-17 — destinataires (api: notifications/schemas.py::AnnouncementAudience). STAFF : école
 // entière seulement.
-export type AnnouncementAudience = "ALL" | "PARENTS" | "TEACHERS" | "STAFF";
+// 2026-12-01 — STUDENTS : élèves qui ont un compte (migration 0039).
+export type AnnouncementAudience = "ALL" | "PARENTS" | "TEACHERS" | "STAFF" | "STUDENTS";
 
 export type AnnouncementCreate = {
   school_id: string;

@@ -86,6 +86,10 @@ async def _ensure_school_admin_for_family_role(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=SCHOOL_ADMIN_ONLY_DETAIL)
 
 
+# 2026-12-01 — aussi utilisée par le compte élève relié à sa fiche (student_portal/router.py).
+ensure_school_admin_for_family_role = _ensure_school_admin_for_family_role
+
+
 
 
 class _ManageScope(NamedTuple):

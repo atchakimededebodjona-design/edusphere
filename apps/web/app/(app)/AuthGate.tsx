@@ -7,6 +7,7 @@ import {
   isPartnerOnlyAccount,
   isPlatformAdmin,
   isPlatformOwnerOnlyAccount,
+  isStudentOnlyAccount,
   isTeacherOnlyAccount,
 } from "@/lib/auth/roles";
 import { useAuth } from "@/lib/auth/useAuth";
@@ -78,6 +79,13 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (isParent) router.replace("/parent");
   }, [isParent, router]);
+
+  // 2026-12-01 — espace élève : même modèle exact que le parent ci-dessus (compte élève seul).
+  const isStudent = status === "authenticated" && isStudentOnlyAccount(roles);
+
+  useEffect(() => {
+    if (isStudent) router.replace("/student");
+  }, [isStudent, router]);
 
   // Portail enseignant — un enseignant pur n'a pas sa place dans l'espace admin (menus École,
   // Utilisateurs, Frais...) : il est renvoyé vers `/teacher`, même atteint directement par URL.
@@ -152,7 +160,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
   const reconnect = () => void logout().then(() => router.push("/login"));
 
-  if (isParent) {
+  if (isParent || isStudent) {
     return (
       <Centered>
         <p className="text-sm text-slate-500">Redirection vers votre espace...</p>

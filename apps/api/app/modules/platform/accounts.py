@@ -32,7 +32,7 @@ from app.modules.academics.models import TeacherAssignment
 from app.modules.auth.models import PasswordResetToken, UserSession
 from app.modules.notifications.models import Notification, PushDevice
 from app.modules.rbac.models import PLATFORM_ROLE_CODES, Role, UserRole
-from app.modules.students.models import Guardian
+from app.modules.students.models import Guardian, Student
 from app.modules.users.models import User
 from app.modules.users.photo import delete_photo_file_best_effort
 
@@ -142,6 +142,8 @@ async def delete_account(db: AsyncSession, actor_id: uuid.UUID, user_id: uuid.UU
     await db.execute(delete(TeacherAssignment).where(TeacherAssignment.user_id == user.id))
     # Le tuteur reste dans le dossier de l'élève (fiche de l'école), sans compte.
     await db.execute(update(Guardian).where(Guardian.user_id == user.id).values(user_id=None))
+    # 2026-12-01 (migration 0039) — même règle pour la fiche d'un élève : elle reste, sans compte.
+    await db.execute(update(Student).where(Student.user_id == user.id).values(user_id=None))
     await db.execute(delete(UserRole).where(UserRole.user_id == user.id))
 
     photo_path = user.photo_path  # migration 0036 : la photo d'identité est une donnée personnelle

@@ -483,6 +483,28 @@ async def resolve_school_guardian_user_ids(db: AsyncSession, school_id: uuid.UUI
     return {row[0] for row in result.all()}
 
 
+async def resolve_class_student_user_ids(
+    db: AsyncSession, class_ids: list[uuid.UUID], school_id: uuid.UUID
+) -> set[uuid.UUID]:
+    """2026-12-01 (migration 0039) — comptes « Élève » actifs reliés à une fiche inscrite (ACTIVE)
+    dans l'une des classes `class_ids` de CETTE école."""
+    result = await db.execute(
+        select(Student.user_id.distinct())
+        .join(
+            StudentEnrollment,
+            (StudentEnrollment.student_id == Student.id) & (StudentEnrollment.status == "ACTIVE"),
+        )
+        .join(User, User.id == Student.user_id)
+        .where(
+            StudentEnrollment.class_id.in_(class_ids),
+            Student.school_id == school_id,
+            Student.user_id.isnot(None),
+            User.is_active.is_(True),
+        )
+    )
+    return {row[0] for row in result.all()}
+
+
 async def resolve_school_role_user_ids(
     db: AsyncSession, school_id: uuid.UUID, organization_id: uuid.UUID, role_codes: tuple[str, ...]
 ) -> set[uuid.UUID]:
@@ -524,7 +546,9 @@ async def create_announcement(
     - ALL : comme avant — école entière = tous ses comptes ; classes = parents et enseignants ;
     - PARENTS : tuteurs avec compte des élèves inscrits (de l'école ou des classes choisies) ;
     - TEACHERS : enseignants de l'école, ou enseignants affectés aux classes choisies ;
-    - STAFF : personnel de l'école (`STAFF_ROLE_CODES`), école entière seulement."""
+    - STAFF : personnel de l'école (`STAFF_ROLE_CODES`), école entière seulement ;
+    - STUDENTS (2026-12-01) : élèves qui ont un compte ; pour des classes, ceux qui y sont inscrits.
+      ALL pour des classes inclut aussi ces élèves."""
     if target_type == "CLASS":
         if not class_ids:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="class_ids is required for CLASS target")
@@ -541,6 +565,8 @@ async def create_announcement(
             recipient_ids |= await resolve_class_guardian_user_ids(db, class_ids, school_id)
         if audience in ("ALL", "TEACHERS"):
             recipient_ids |= await resolve_class_teacher_user_ids(db, class_ids, school_id, organization_id)
+        if audience in ("ALL", "STUDENTS"):
+            recipient_ids |= await resolve_class_student_user_ids(db, class_ids, school_id)
     else:  # SCHOOL
         if class_ids:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="SCHOOL target must not include class_ids")
@@ -550,6 +576,8 @@ async def create_announcement(
             recipient_ids = await resolve_school_role_user_ids(db, school_id, organization_id, ("TEACHER",))
         elif audience == "STAFF":
             recipient_ids = await resolve_school_role_user_ids(db, school_id, organization_id, STAFF_ROLE_CODES)
+        elif audience == "STUDENTS":
+            recipient_ids = await resolve_school_role_user_ids(db, school_id, organization_id, ("STUDENT",))
         else:
             recipient_ids = await resolve_school_member_user_ids(db, school_id, organization_id)
 

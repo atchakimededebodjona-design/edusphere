@@ -31,6 +31,11 @@ class Student(Base):
     address: Mapped[str | None] = mapped_column(String(500), nullable=True)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="ACTIVE")
     photo_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # 2026-12-01 (migration 0039) : compte « Élève » relié à cette fiche, posé par l'administrateur de
+    # l'école ; un compte = une fiche (index unique partiel `uq_students_user_id`).
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
