@@ -19,6 +19,17 @@ export function hasAnyParentRole(roles: RoleAssignment[]): boolean {
   return roles.some((role) => role.role_code === "PARENT");
 }
 
+// 2026-12-01 — espace élève (migration 0039), même modèle exact que le parent ci-dessus : un compte
+// dont TOUS les rôles sont STUDENT est envoyé vers `/student`. NAVIGATION UNIQUEMENT : l'API
+// (apps/api/app/modules/student_portal) reste seule juge de la fiche servie.
+export function isStudentOnlyAccount(roles: RoleAssignment[]): boolean {
+  return roles.length > 0 && roles.every((role) => role.role_code === "STUDENT");
+}
+
+export function hasAnyStudentRole(roles: RoleAssignment[]): boolean {
+  return roles.some((role) => role.role_code === "STUDENT");
+}
+
 // Correction du flux super administrateur plateforme — un compte plateforme (SUPER_ADMIN,
 // PLATFORM_SUPPORT) n'a structurellement AUCUNE organisation/école (voir rbac/models.py,
 // docstring UserRole) : le flux normal de résolution tenant (lib/auth/tenantContext.ts) ne

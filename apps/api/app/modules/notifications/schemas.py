@@ -46,7 +46,8 @@ AnnouncementTargetType = Literal["SCHOOL", "CLASS"]
 # 2026-11-17 — QUI reçoit l'annonce, en plus de la portée (école entière ou classes) :
 # ALL = comportement d'avant (tous les comptes de la portée) ; PARENTS ; TEACHERS ; STAFF = personnel
 # de l'école (direction, administration, comptabilité, caisse), pour l'école entière seulement.
-AnnouncementAudience = Literal["ALL", "PARENTS", "TEACHERS", "STAFF"]
+# 2026-12-01 — STUDENTS = élèves qui ont un compte (migration 0039).
+AnnouncementAudience = Literal["ALL", "PARENTS", "TEACHERS", "STAFF", "STUDENTS"]
 
 
 class AnnouncementCreate(BaseModel):

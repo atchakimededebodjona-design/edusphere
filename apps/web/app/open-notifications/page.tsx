@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { isParentOnlyAccount, isTeacherOnlyAccount } from "@/lib/auth/roles";
+import { isParentOnlyAccount, isStudentOnlyAccount, isTeacherOnlyAccount } from "@/lib/auth/roles";
 import { useAuth } from "@/lib/auth/useAuth";
 
 // 2026-11-17 — page ouverte en touchant une notification téléphone (sw/service-worker.js) : le
@@ -19,6 +19,7 @@ export default function OpenNotificationsPage() {
       return;
     }
     if (isParentOnlyAccount(roles)) router.replace("/parent/notifications");
+    else if (isStudentOnlyAccount(roles)) router.replace("/student/notifications");
     else if (user && isTeacherOnlyAccount(user, roles)) router.replace("/teacher/announcements");
     else router.replace("/notifications");
   }, [status, user, roles, router]);

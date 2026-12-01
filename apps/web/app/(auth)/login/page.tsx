@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { AuthFrame, authButtonClass, authInputClass, authLabelClass } from "@/components/auth/AuthFrame";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { ApiError } from "@/lib/auth/client";
-import { isParentOnlyAccount, isPartnerOnlyAccount, isTeacherOnlyAccount } from "@/lib/auth/roles";
+import { isParentOnlyAccount, isStudentOnlyAccount, isPartnerOnlyAccount, isTeacherOnlyAccount } from "@/lib/auth/roles";
 import { useAuth } from "@/lib/auth/useAuth";
 import { forgetAccount, listOfflineAccounts, type OfflineAccount } from "@/lib/offline/vault";
 
@@ -59,7 +59,9 @@ export default function LoginPage() {
       router.push(
         isParentOnlyAccount(me.roles)
           ? "/parent"
-          : isPartnerOnlyAccount(me.user, me.roles)
+          : isStudentOnlyAccount(me.roles)
+            ? "/student"
+            : isPartnerOnlyAccount(me.user, me.roles)
             ? "/partner"
             : isTeacherOnlyAccount(me.user, me.roles)
               ? "/teacher"

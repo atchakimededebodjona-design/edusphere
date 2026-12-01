@@ -51,6 +51,7 @@ import { StudentPhoto } from "@/app/(app)/students/[id]/StudentPhoto";
 import { StudentGuardians } from "@/app/(app)/students/[id]/StudentGuardians";
 import { StudentEnrollments } from "@/app/(app)/students/[id]/StudentEnrollments";
 import { StudentDocuments } from "@/app/(app)/students/[id]/StudentDocuments";
+import { StudentAccount } from "@/app/(app)/students/[id]/StudentAccount";
 import { StudentFinancialSummary } from "@/app/(app)/students/[id]/StudentFinancialSummary";
 
 const STATUS_OPTIONS: { value: StudentStatus; label: string }[] = [
@@ -297,6 +298,8 @@ export default function StudentDetailPage() {
         canLinkParentAccount={canLinkGuardianToParentAccount}
         canCreateParentAccount={canCreateParentAccount}
       />
+      {/* 2026-12-01 — compte élève relié à la fiche (migration 0039) : même règle que le compte parent. */}
+      <StudentAccount studentId={studentId} canManage={canCreateParentAccount} />
       <StudentEnrollments studentId={studentId} schoolId={student.school_id} canManage={canManage} />
       <StudentDocuments studentId={studentId} canManage={canManage} />
       {permissions.includes("fees.read") && (

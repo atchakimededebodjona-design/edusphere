@@ -28,6 +28,8 @@ const AUDIENCE_LABELS: Record<AnnouncementAudience, string> = {
   ALL: "Tout le monde",
   PARENTS: "Les parents",
   TEACHERS: "Les enseignants",
+  // 2026-12-01 — élèves qui ont un compte (migration 0039).
+  STUDENTS: "Les élèves",
   STAFF: "Le personnel de l'école",
 };
 
@@ -35,12 +37,14 @@ function audienceHint(audience: AnnouncementAudience, targetType: AnnouncementTa
   if (targetType === "CLASS") {
     if (audience === "PARENTS") return "Les parents (avec un compte EduLinkage) des élèves des classes choisies.";
     if (audience === "TEACHERS") return "Les enseignants affectés aux classes choisies.";
-    return "Les parents des élèves et les enseignants des classes choisies.";
+    if (audience === "STUDENTS") return "Les élèves (avec un compte EduLinkage) inscrits dans les classes choisies.";
+    return "Les parents, les élèves et les enseignants des classes choisies.";
   }
   if (audience === "PARENTS") return "Les parents (avec un compte EduLinkage) de tous les élèves inscrits.";
   if (audience === "TEACHERS") return "Tous les enseignants de l'école.";
   if (audience === "STAFF") return "Direction, administration, comptabilité et caisse.";
-  return "Tous les comptes de l'école : parents, enseignants et personnel.";
+  if (audience === "STUDENTS") return "Tous les élèves de l'école qui ont un compte EduLinkage.";
+  return "Tous les comptes de l'école : parents, élèves, enseignants et personnel.";
 }
 
 export default function AnnouncementsPage() {
