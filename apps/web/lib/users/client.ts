@@ -4,6 +4,7 @@ export type RoleCode =
   | "SCHOOL_ADMIN"
   | "DIRECTOR"
   | "ACCOUNTANT"
+  | "CAISSIER"
   | "TEACHER"
   | "STAFF"
   | "PARENT"
@@ -13,6 +14,9 @@ export const ASSIGNABLE_ROLES: { value: RoleCode; label: string }[] = [
   { value: "SCHOOL_ADMIN", label: "Administrateur d'école" },
   { value: "DIRECTOR", label: "Directeur" },
   { value: "ACCOUNTANT", label: "Comptable" },
+  // 2026-12-01 — rôle de la caisse scolaire (migration 0025) : l'API l'acceptait déjà, l'écran
+  // « Utilisateurs » ne le proposait pas, si bien qu'aucune école ne pouvait créer de caissier.
+  { value: "CAISSIER", label: "Caissier" },
   { value: "TEACHER", label: "Enseignant" },
   { value: "STAFF", label: "Personnel" },
   { value: "PARENT", label: "Parent" },
