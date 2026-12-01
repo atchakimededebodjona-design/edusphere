@@ -115,6 +115,8 @@ class PlatformSchoolListItem(BaseModel):
     organization_id: uuid.UUID
     slug: str
     created_at: datetime
+    # Désactivation par la plateforme (migration 0038) : NULL = école en service.
+    deactivated_at: datetime | None = None
     # "PLATFORM_OWNER" | "PARTNER", ou None pour une école antérieure à la PR #17 (aucune ligne
     # partner_school_enrollments rétroactive n'est créée par la migration 0023).
     acquisition_source: str | None

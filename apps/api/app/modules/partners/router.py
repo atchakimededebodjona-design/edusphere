@@ -50,6 +50,7 @@ async def list_partner_schools(db: DbSession, current_user: SchoolsReader) -> li
         PartnerSchoolOut(
             school_id=school.id,
             school_name=school.name,
+            school_deactivated_at=school.deactivated_at,
             organization_id=organization.id,
             organization_name=organization.name,
             enrolled_at=enrollment.enrolled_at,
@@ -92,6 +93,7 @@ async def list_partner_organizations(db: DbSession, current_user: SchoolsReader)
                 PartnerSchoolOut(
                     school_id=school.id,
                     school_name=school.name,
+                    school_deactivated_at=school.deactivated_at,
                     organization_id=organization.id,
                     organization_name=organization.name,
                     enrolled_at=enrollment.enrolled_at,

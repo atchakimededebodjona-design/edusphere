@@ -186,7 +186,10 @@ async def _list_eligible_overdue_fees(db: AsyncSession) -> list[tuple[StudentFee
     result = await db.execute(
         select(StudentFee, FeeSchedule.name, FeeSchedule.currency)
         .join(FeeSchedule, FeeSchedule.id == StudentFee.fee_schedule_id)
+        # 2026-12-01 — aucune relance pour une école désactivée par la plateforme (schools/status.py).
+        .join(School, School.id == StudentFee.school_id)
         .where(
+            School.deactivated_at.is_(None),
             StudentFee.status != "CANCELLED",
             StudentFee.due_date.isnot(None),
             StudentFee.due_date < today,

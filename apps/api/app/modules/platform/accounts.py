@@ -109,6 +109,10 @@ async def _close_sessions_and_devices(db: AsyncSession, user_id: uuid.UUID, now:
     await db.execute(delete(PushDevice).where(PushDevice.user_id == user_id))
 
 
+# 2026-12-01 — aussi utilisée à la désactivation d'une école (platform/school_status.py).
+close_sessions_and_devices = _close_sessions_and_devices
+
+
 async def set_account_active(db: AsyncSession, actor_id: uuid.UUID, user_id: uuid.UUID, active: bool) -> User:
     user, _codes = await _target(db, actor_id, user_id)
     if user.is_active != active:

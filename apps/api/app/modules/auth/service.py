@@ -16,11 +16,12 @@ from app.core.security import (
     refresh_token_expiry,
     verify_password,
 )
-from app.core.tenancy import set_platform_wide_context
+from app.core.tenancy import apply_tenant_context, set_platform_wide_context
 from app.modules.auth.models import PasswordResetToken, UserSession
 from app.modules.auth.schemas import TokenPair
 from app.modules.rbac.models import UserRole
 from app.modules.schools.models import School
+from app.modules.schools.status import DEACTIVATED_SCHOOL_DETAIL, has_usable_role
 from app.modules.users.models import User
 
 PASSWORD_RESET_TOKEN_EXPIRE_MINUTES = 30
@@ -62,6 +63,13 @@ async def authenticate(db: AsyncSession, email: str, password: str) -> User:
 
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=INACTIVE_ACCOUNT_DETAIL)
+
+    # 2026-12-01 (migration 0038) — école désactivée par la plateforme : refus si AUCUN rôle du compte
+    # n'est encore utilisable (un rôle dans une autre école en service suffit). Annoncé seulement avec
+    # le bon mot de passe, comme un compte désactivé. Contexte du compte posé pour lire ses rôles.
+    await apply_tenant_context(db, user.id)
+    if not await has_usable_role(db, user.id):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=DEACTIVATED_SCHOOL_DETAIL)
 
     user.last_login_at = datetime.now(timezone.utc)
     await db.commit()
@@ -129,6 +137,9 @@ async def refresh(db: AsyncSession, refresh_token: str, ip: str | None, user_age
     user = await db.get(User, session.user_id)
     if user is None or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired refresh token")
+    # 2026-12-01 — même règle qu'à la connexion (contexte plateforme déjà posé par _get_active_session).
+    if not await has_usable_role(db, user.id):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=DEACTIVATED_SCHOOL_DETAIL)
 
     # Phase 20 — vérifié seulement après validation du token présenté (session active, utilisateur
     # trouvé) et AVANT toute mutation : un jeton invalide ne consomme jamais le compteur d'un vrai

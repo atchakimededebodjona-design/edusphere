@@ -30,6 +30,7 @@ from app.modules.auth.schemas import (
     TokenPair,
     UserOut,
 )
+from app.modules.schools.models import School
 from app.modules.rbac.models import Role, UserRole
 from app.modules.users import photo
 
@@ -111,10 +112,13 @@ async def reset_password(payload: ResetPasswordRequest, request: Request, db: Db
 
 @router.get("/me", response_model=MeOut)
 async def me(current_user: CurrentUser, db: DbSession) -> MeOut:
+    # 2026-12-01 — sans les rôles d'une école désactivée par la plateforme (schools/status.py) : le
+    # site ne la propose plus.
     result = await db.execute(
         select(UserRole, Role.code)
         .join(Role, Role.id == UserRole.role_id)
-        .where(UserRole.user_id == current_user.id)
+        .outerjoin(School, School.id == UserRole.school_id)
+        .where(UserRole.user_id == current_user.id, School.deactivated_at.is_(None))
     )
     roles = [
         RoleAssignmentOut(role_code=role_code, organization_id=user_role.organization_id, school_id=user_role.school_id)

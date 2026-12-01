@@ -95,6 +95,8 @@ export type PlatformSchool = {
   organization_id: string;
   slug: string;
   created_at: string;
+  /** Désactivation par la plateforme (migration 0038) : null = école en service. */
+  deactivated_at: string | null;
   acquisition_source: AcquisitionSource | null;
   // Agrégats uniquement (COUNT côté API) — jamais de donnée individuelle d'élève.
   student_count: number;
@@ -157,6 +159,13 @@ export async function listPlatformOrganizations(
 export async function listPlatformSchools(page = 1, pageSize = 20): Promise<Page<PlatformSchool>> {
   const response = await apiFetch(`/api/v1/platform/schools${pageQuery(page, pageSize)}`);
   return response.json();
+}
+
+/** 2026-12-01 — désactive ou réactive une école : ses comptes n'y ont plus accès, ses données restent. */
+export async function setPlatformSchoolDeactivated(schoolId: string, deactivated: boolean): Promise<PlatformSchool> {
+  const verb = deactivated ? "deactivate" : "reactivate";
+  const response = await apiFetch(`/api/v1/platform/schools/${encodeURIComponent(schoolId)}/${verb}`, { method: "POST" });
+  return (await response.json()) as PlatformSchool;
 }
 
 export async function listPlatformAccounts(page = 1, pageSize = 20, query = ""): Promise<Page<PlatformAccount>> {

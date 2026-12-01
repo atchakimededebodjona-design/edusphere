@@ -24,6 +24,9 @@ PLATFORM_SCHOOL_KEYS = {
     "organization_id",
     "slug",
     "created_at",
+    # 2026-12-01 (migration 0038) : date de désactivation par la plateforme — métadonnée de l'école,
+    # aucune donnée d'élève.
+    "deactivated_at",
     "acquisition_source",
     "student_count",
     "active_student_count",
@@ -35,6 +38,8 @@ PARTNER_SCHOOL_KEYS = {
     "organization_name",
     "enrolled_at",
     "status",
+    # 2026-12-01 (migration 0038) : école désactivée par la plateforme — métadonnée de l'école.
+    "school_deactivated_at",
     "student_count",
     "active_student_count",
 }

@@ -19,8 +19,11 @@ async def list_schools(
     db: DbSession, current_user: CurrentUser, organization_id: uuid.UUID = Query(...)
 ) -> list[School]:
     await ensure_permission(db, current_user, "schools.read", organization_id=organization_id)
+    # 2026-12-01 — une école désactivée par la plateforme n'est plus proposée (schools/status.py).
     result = await db.execute(
-        select(School).where(School.organization_id == organization_id).order_by(School.name)
+        select(School)
+        .where(School.organization_id == organization_id, School.deactivated_at.is_(None))
+        .order_by(School.name)
     )
     return list(result.scalars().all())
 

@@ -352,3 +352,13 @@ ACCOUNTS_PLATFORM_ROLE_PERMISSIONS: dict[str, list[str]] = {
     "SUPER_ADMIN": list(ACCOUNTS_PLATFORM_PERMISSIONS.keys()),
     "PLATFORM_OWNER": list(ACCOUNTS_PLATFORM_PERMISSIONS.keys()),
 }
+
+# --- Désactivation d'une école par la plateforme (migration 0038, demande du 2026-12-01) ----------
+# Une école désactivée n'est plus accessible à ses comptes (données gardées, réactivable).
+SCHOOLS_PLATFORM_PERMISSIONS: dict[str, str] = {
+    "platform.schools.manage": "Désactiver ou réactiver une école (ses comptes n'y ont plus accès, ses données restent)",
+}
+SCHOOLS_PLATFORM_ROLE_PERMISSIONS: dict[str, list[str]] = {
+    "SUPER_ADMIN": list(SCHOOLS_PLATFORM_PERMISSIONS.keys()),
+    "PLATFORM_OWNER": list(SCHOOLS_PLATFORM_PERMISSIONS.keys()),
+}

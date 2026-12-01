@@ -224,7 +224,12 @@ export default function PartnerSchoolsPage() {
               key: "status",
               header: "Statut",
               cell: (school) => (
-                <Badge tone={school.status === "ACTIVE" ? "success" : "neutral"}>{school.status === "ACTIVE" ? "Active" : school.status}</Badge>
+                school.school_deactivated_at ? (
+                  // 2026-12-01 — désactivée par la plateforme : plus aucun compte de l'école n'y accède.
+                  <Badge tone="danger">Désactivée</Badge>
+                ) : (
+                  <Badge tone={school.status === "ACTIVE" ? "success" : "neutral"}>{school.status === "ACTIVE" ? "Active" : school.status}</Badge>
+                )
               ),
             },
           ]}
