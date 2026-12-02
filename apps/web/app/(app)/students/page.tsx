@@ -339,7 +339,7 @@ export default function StudentsPage() {
         />
       )}
 
-      {canManage && currentSchoolId && <StudentImportForm schoolId={currentSchoolId} onImported={() => list.retry()} />}
+      {canManage && currentSchoolId && <StudentImportForm key={currentSchoolId} schoolId={currentSchoolId} onImported={() => list.retry()} />}
 
       {canManage && (
         <form id="nouvel-eleve" onSubmit={handleCreate} className="scroll-mt-20">

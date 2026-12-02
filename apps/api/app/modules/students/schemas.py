@@ -1,8 +1,10 @@
 import uuid
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+
+from app.modules.students.import_files import clean_text
 
 Sex = Literal["M", "F"]
 StudentStatus = Literal["ACTIVE", "INACTIVE", "GRADUATED", "WITHDRAWN", "TRANSFERRED"]
@@ -12,6 +14,17 @@ GuardianRelationship = Literal["father", "mother", "guardian", "other"]
 # jamais produit par la réinscription/promotion en masse elle-même (voir service.py::bulk_promote_students).
 PromotionType = Literal["PROMOTED", "REPEATED", "TRANSFERRED"]
 ExitType = Literal["GRADUATED", "TRANSFERRED", "WITHDRAWN", "OTHER"]
+
+
+def _clean_matricule(value: str) -> str:
+    """Format libre (chaque école a le sien), mais jamais vide ni avec des espaces en trop."""
+    matricule = clean_text(value)
+    if not matricule:
+        raise ValueError("Le matricule est obligatoire.")
+    return matricule
+
+
+Matricule = Annotated[str, Field(min_length=1, max_length=64), AfterValidator(_clean_matricule)]
 
 
 # --- Students ------------------------------------------------------------------
@@ -42,7 +55,7 @@ class StudentOut(BaseModel):
 
 class StudentCreate(BaseModel):
     school_id: uuid.UUID
-    matricule: str = Field(min_length=1, max_length=64)
+    matricule: Matricule
     first_name: str = Field(min_length=1, max_length=128)
     last_name: str = Field(min_length=1, max_length=128)
     date_of_birth: date
@@ -52,7 +65,7 @@ class StudentCreate(BaseModel):
 
 
 class StudentUpdate(BaseModel):
-    matricule: str | None = None
+    matricule: Matricule | None = None
     first_name: str | None = None
     last_name: str | None = None
     date_of_birth: date | None = None
@@ -276,8 +289,36 @@ class StudentImportRowError(BaseModel):
     reason: str
 
 
+class StudentImportColumn(BaseModel):
+    index: int
+    label: str
+
+
+class StudentImportSample(BaseModel):
+    row: int
+    matricule: str
+    full_name: str
+
+
+class StudentImportMatriculeDifference(BaseModel):
+    """Élève déjà enregistré (même prénom, nom, date de naissance) sous un autre matricule."""
+
+    row: int
+    full_name: str
+    current_matricule: str
+    file_matricule: str
+
+
 class StudentImportReport(BaseModel):
+    dry_run: bool = False
     total_rows: int
     created: int
     duplicates_skipped: int
+    # `row` = numéro de ligne dans le fichier ; 0 = le fichier entier est en cause.
     errors: list[StudentImportRowError]
+    matricules_replaced: int = 0
+    matricule_differences: list[StudentImportMatriculeDifference] = []
+    # Colonne lue comme matricule, colonnes que l'utilisateur peut choisir à la place, premiers numéros lus.
+    matricule_column: int | None = None
+    available_columns: list[StudentImportColumn] = []
+    sample: list[StudentImportSample] = []

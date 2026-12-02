@@ -21,6 +21,7 @@ const ACTION_LABELS: Record<string, string> = {
   "report_card.published": "Bulletin publié",
   "students.bulk_promoted": "Promotion en masse",
   "students.bulk_assigned": "Affectation en masse",
+  "students.matricules_replaced": "Matricules remplacés",
   // Caisse scolaire, lot 3 (audit/service.py::ACTION_*)
   "payment.recorded": "Paiement enregistré",
   "cash.session.opened": "Caisse ouverte",
@@ -32,6 +33,7 @@ const ACTION_LABELS: Record<string, string> = {
 
 const ENTITY_TYPE_LABELS: Record<string, string> = {
   Payment: "Paiement",
+  Student: "Élève",
   StudentFee: "Frais élève",
   User: "Utilisateur",
   ReportCard: "Bulletin",

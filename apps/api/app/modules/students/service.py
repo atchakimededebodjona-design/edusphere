@@ -1,32 +1,47 @@
-import csv
 import io
 import re
 import uuid
-from datetime import date, datetime
+from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
-import openpyxl
 from fastapi import HTTPException, UploadFile, status
 from PIL import Image, UnidentifiedImageError
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.storage import safe_filename
 from app.modules.academics.models import SchoolClass
 from app.modules.audit import service as audit_service
+from app.modules.students.import_files import (
+    FIELD_LABELS,
+    REQUIRED_FIELDS,
+    Cell,
+    ImportFile,
+    ImportFileError,
+    clean_text,
+    comparison_key,
+    matricule_text,
+    missing_columns_reason,
+    parse_date,
+    parse_sex,
+    read_import_file,
+)
 from app.modules.students.models import Student, StudentEnrollment, StudentExit
 from app.modules.students.schemas import (
     ClassMapping,
     StudentBulkEnrollmentOut,
     StudentBulkPromotionOut,
     StudentExitDisposition,
+    StudentImportColumn,
+    StudentImportMatriculeDifference,
     StudentImportReport,
     StudentImportRowError,
+    StudentImportSample,
     StudentOut,
     TargetClassPreview,
 )
-
-REQUIRED_COLUMNS = ["matricule", "first_name", "last_name", "date_of_birth", "sex"]
 
 _DIGIT_RUN = re.compile(r"(\d+)")
 
@@ -40,125 +55,312 @@ def natural_sort_key(value: str) -> tuple[object, ...]:
     return tuple((1, int(part)) if part.isdigit() else (0, part.lower()) for part in parts)
 
 
-def _parse_rows(filename: str, content: bytes) -> list[dict]:
-    lower = filename.lower()
-    if lower.endswith(".csv"):
-        text = content.decode("utf-8-sig")
-        return list(csv.DictReader(io.StringIO(text)))
-
-    if lower.endswith((".xlsx", ".xlsm")):
-        workbook = openpyxl.load_workbook(io.BytesIO(content), read_only=True, data_only=True)
-        sheet = workbook.active
-        rows_iter = sheet.iter_rows(values_only=True)
-        header_row = next(rows_iter, None)
-        if header_row is None:
-            return []
-        header = [str(h).strip() if h is not None else "" for h in header_row]
-        rows = []
-        for values in rows_iter:
-            if all(v is None for v in values):
-                continue
-            rows.append({header[i]: values[i] for i in range(min(len(header), len(values)))})
-        return rows
-
-    raise ValueError("Unsupported file format — use .csv or .xlsx")
+# --- Import CSV / Excel ----------------------------------------------------------------------------
+# Longueurs de la table students : une valeur trop longue refuse sa ligne, pas tout le fichier.
+_IMPORT_MAX_LENGTHS = {"matricule": 64, "last_name": 128, "first_name": 128, "place_of_birth": 255, "address": 500}
+_IMPORT_SAMPLE_ROWS = 5
 
 
-def _parse_date(value: object) -> date:
-    if isinstance(value, datetime):
-        return value.date()
-    if isinstance(value, date):
-        return value
-    return date.fromisoformat(str(value).strip())
+@dataclass(frozen=True)
+class _ImportRow:
+    row: int
+    matricule: str
+    first_name: str
+    last_name: str
+    date_of_birth: date
+    sex: str
+    place_of_birth: str | None
+    address: str | None
+
+    @property
+    def key(self) -> str:
+        return comparison_key(self.matricule)
+
+    @property
+    def identity(self) -> tuple[str, str, date]:
+        return (comparison_key(self.first_name), comparison_key(self.last_name), self.date_of_birth)
+
+    @property
+    def full_name(self) -> str:
+        return f"{self.last_name} {self.first_name}"
+
+
+@dataclass(frozen=True)
+class _RegisteredStudent:
+    id: uuid.UUID
+    matricule: str
+    key: str
+    full_name: str
+
+
+def _parse_import_row(table: ImportFile, row: int, cells: list[Cell]) -> _ImportRow:
+    """Lève ImportFileError avec le motif affiché à l'utilisateur."""
+    texts = {
+        field: clean_text(table.cell(cells, field)[0])
+        for field in ("last_name", "first_name", "date_of_birth", "sex", "place_of_birth", "address")
+    }
+    texts["matricule"] = matricule_text(table.cell(cells, "matricule"))
+    missing = [FIELD_LABELS[field] for field in REQUIRED_FIELDS if not texts[field]]
+    if missing:
+        raise ImportFileError(f"Champs requis manquants : {', '.join(missing)}")
+    for field, max_length in _IMPORT_MAX_LENGTHS.items():
+        if len(texts[field]) > max_length:
+            raise ImportFileError(f"Valeur trop longue ({FIELD_LABELS[field]}) : {max_length} caractères au maximum.")
+
+    sex = parse_sex(texts["sex"])
+    if sex is None:
+        raise ImportFileError(f"Sexe non reconnu : « {texts['sex']} » (M ou F attendu).")
+    try:
+        date_of_birth = parse_date(table.cell(cells, "date_of_birth")[0])
+    except ValueError as exc:
+        raise ImportFileError(
+            f"Date de naissance invalide : « {texts['date_of_birth']} » (JJ/MM/AAAA attendu)."
+        ) from exc
+
+    return _ImportRow(
+        row=row,
+        matricule=texts["matricule"],
+        first_name=texts["first_name"],
+        last_name=texts["last_name"],
+        date_of_birth=date_of_birth,
+        sex=sex,
+        place_of_birth=texts["place_of_birth"] or None,
+        address=texts["address"] or None,
+    )
+
+
+def _number_taken(row: _ImportRow, holder: str) -> StudentImportRowError:
+    return StudentImportRowError(
+        row=row.row,
+        reason=f"Le matricule {row.matricule} est déjà celui de {holder} : {row.full_name} n'est pas pris en compte.",
+    )
+
+
+def _blocked_renumberings(
+    renumberings: dict[uuid.UUID, _ImportRow], registered_by_key: dict[str, _RegisteredStudent]
+) -> set[uuid.UUID]:
+    """Élèves dont le nouveau matricule appartient à un élève qui, lui, garde le sien. Un échange
+    complet (1 -> 2 et 2 -> 1) n'est donc pas bloqué. Répété jusqu'à stabilité : un élève bloqué garde
+    son numéro, ce qui peut en bloquer un autre."""
+    blocked: set[uuid.UUID] = set()
+    while True:
+        newly_blocked = {
+            student_id
+            for student_id, row in renumberings.items()
+            if student_id not in blocked
+            and (holder := registered_by_key.get(row.key)) is not None
+            and (holder.id not in renumberings or holder.id in blocked)
+        }
+        if not newly_blocked:
+            return blocked
+        blocked |= newly_blocked
 
 
 async def import_students(
-    db: AsyncSession, school_id: uuid.UUID, organization_id: uuid.UUID, file: UploadFile
+    db: AsyncSession,
+    school_id: uuid.UUID,
+    organization_id: uuid.UUID,
+    file: UploadFile,
+    *,
+    actor_user_id: uuid.UUID | None = None,
+    matricule_column: int | None = None,
+    replace_matricules: bool = False,
+    dry_run: bool = False,
 ) -> StudentImportReport:
-    """Importe des élèves depuis un CSV ou Excel. Colonnes requises : matricule, first_name,
-    last_name, date_of_birth (AAAA-MM-JJ), sex (M/F). Optionnelles : place_of_birth, address.
+    """Importe des élèves depuis un CSV ou Excel, avec le matricule que l'école leur a donné.
 
-    Détecte les doublons par matricule OU par (prénom, nom, date de naissance) — aussi bien
-    contre les élèves déjà en base que contre les lignes précédentes du même fichier — et
-    produit un rapport d'erreurs ligne par ligne plutôt que d'échouer l'import entier.
-    """
+    Les colonnes sont reconnues par leur en-tête (voir import_files.py) : matricule, nom, prénom, date
+    de naissance et sexe obligatoires ; lieu de naissance et adresse facultatifs. `matricule_column` :
+    colonne choisie par l'utilisateur quand l'en-tête de l'école n'est pas reconnu.
+
+    Chaque ligne est traitée séparément, avec un motif par ligne refusée :
+    - même élève (prénom, nom, date de naissance), même matricule : déjà présent, ignoré ;
+    - même élève, AUTRE matricule : le numéro enregistré est gardé et la différence signalée ;
+      `replace_matricules=True` le remplace par celui du fichier (tracé au journal) ;
+    - matricule déjà attribué à un AUTRE élève : ligne refusée, jamais ignorée en silence.
+
+    `dry_run=True` : même rapport, aucune écriture — aperçu avant import."""
     content = await file.read()
     try:
-        rows = _parse_rows(file.filename or "", content)
-    except ValueError as exc:
+        table = read_import_file(file.filename or "", content, matricule_column)
+    except ImportFileError as exc:
         return StudentImportReport(
-            total_rows=0, created=0, duplicates_skipped=0, errors=[StudentImportRowError(row=0, reason=str(exc))]
+            dry_run=dry_run,
+            total_rows=0,
+            created=0,
+            duplicates_skipped=0,
+            errors=[StudentImportRowError(row=0, reason=str(exc))],
         )
 
-    result = await db.execute(select(Student.matricule).where(Student.school_id == school_id))
-    existing_matricules = {m for (m,) in result.all()}
-
-    result2 = await db.execute(
-        select(Student.first_name, Student.last_name, Student.date_of_birth).where(Student.school_id == school_id)
+    other_columns = {index for field, index in table.columns.items() if field != "matricule"}
+    report = StudentImportReport(
+        dry_run=dry_run,
+        total_rows=len(table.rows),
+        created=0,
+        duplicates_skipped=0,
+        errors=[],
+        matricule_column=table.columns.get("matricule"),
+        available_columns=[
+            StudentImportColumn(index=index, label=label)
+            for index, label in table.headers.items()
+            if index not in other_columns
+        ],
     )
-    existing_identities = {(fn.lower(), ln.lower(), dob) for fn, ln, dob in result2.all()}
+    missing_columns = missing_columns_reason(table)
+    if missing_columns:
+        report.errors.append(StudentImportRowError(row=0, reason=missing_columns))
+        return report
 
-    seen_matricules: set[str] = set()
-    seen_identities: set[tuple] = set()
-    created = 0
-    duplicates = 0
-    errors: list[StudentImportRowError] = []
-
-    for index, row in enumerate(rows, start=2):  # la ligne 1 est l'en-tête
-        missing = [c for c in REQUIRED_COLUMNS if not row.get(c)]
-        if missing:
-            errors.append(StudentImportRowError(row=index, reason=f"Champs requis manquants : {', '.join(missing)}"))
-            continue
-
-        matricule = str(row["matricule"]).strip()
-        first_name = str(row["first_name"]).strip()
-        last_name = str(row["last_name"]).strip()
-        sex = str(row["sex"]).strip().upper()
-
-        if sex not in ("M", "F"):
-            errors.append(StudentImportRowError(row=index, reason=f"Valeur sex invalide : {row['sex']!r}"))
-            continue
-
+    # --- Lecture des lignes et doublons à l'intérieur du fichier -----------------------------------
+    rows: list[_ImportRow] = []
+    rows_by_key: dict[str, _ImportRow] = {}
+    rows_by_identity: dict[tuple[str, str, date], _ImportRow] = {}
+    for number, cells in table.rows:
         try:
-            date_of_birth = _parse_date(row["date_of_birth"])
-        except (ValueError, TypeError):
-            errors.append(
-                StudentImportRowError(row=index, reason=f"date_of_birth invalide : {row['date_of_birth']!r}")
+            row = _parse_import_row(table, number, cells)
+        except ImportFileError as exc:
+            report.errors.append(StudentImportRowError(row=number, reason=str(exc)))
+            continue
+        same_number = rows_by_key.get(row.key)
+        same_person = rows_by_identity.get(row.identity)
+        if same_number is not None and same_number.identity == row.identity:
+            report.duplicates_skipped += 1
+        elif same_number is not None:
+            report.errors.append(_number_taken(row, f"{same_number.full_name} (ligne {same_number.row})"))
+        elif same_person is not None:
+            reason = f"{row.full_name} figure déjà à la ligne {same_person.row} avec le matricule {same_person.matricule}."
+            report.errors.append(StudentImportRowError(row=number, reason=reason))
+        else:
+            rows.append(row)
+            rows_by_key[row.key] = row
+            rows_by_identity[row.identity] = row
+    report.sample = [
+        StudentImportSample(row=row.row, matricule=row.matricule, full_name=row.full_name)
+        for row in rows[:_IMPORT_SAMPLE_ROWS]
+    ]
+
+    # --- Comparaison avec les élèves déjà enregistrés ----------------------------------------------
+    result = await db.execute(
+        select(Student.id, Student.matricule, Student.first_name, Student.last_name, Student.date_of_birth).where(
+            Student.school_id == school_id
+        )
+    )
+    registered_by_key: dict[str, _RegisteredStudent] = {}
+    registered_by_identity: dict[tuple[str, str, date], list[_RegisteredStudent]] = {}
+    for student_id, matricule, first_name, last_name, date_of_birth in result.all():
+        registered = _RegisteredStudent(
+            id=student_id,
+            matricule=matricule,
+            key=comparison_key(matricule),
+            full_name=f"{last_name} {first_name}",
+        )
+        registered_by_key[registered.key] = registered
+        identity = (comparison_key(first_name), comparison_key(last_name), date_of_birth)
+        registered_by_identity.setdefault(identity, []).append(registered)
+
+    new_rows: list[_ImportRow] = []
+    renumberings: dict[uuid.UUID, _ImportRow] = {}
+    for row in rows:
+        same_students = registered_by_identity.get(row.identity, [])
+        if not same_students:
+            new_rows.append(row)
+        elif any(student.key == row.key for student in same_students):
+            report.duplicates_skipped += 1
+        elif len(same_students) > 1:
+            reason = f"Plusieurs élèves déjà enregistrés s'appellent {row.full_name} avec cette date de naissance."
+            report.errors.append(StudentImportRowError(row=row.row, reason=reason))
+        else:
+            renumberings[same_students[0].id] = row
+            report.matricule_differences.append(
+                StudentImportMatriculeDifference(
+                    row=row.row,
+                    full_name=row.full_name,
+                    current_matricule=same_students[0].matricule,
+                    file_matricule=row.matricule,
+                )
             )
-            continue
 
-        identity_key = (first_name.lower(), last_name.lower(), date_of_birth)
+    if replace_matricules:
+        for student_id in _blocked_renumberings(renumberings, registered_by_key):
+            blocked_row = renumberings.pop(student_id)
+            report.errors.append(_number_taken(blocked_row, registered_by_key[blocked_row.key].full_name))
+    else:
+        report.duplicates_skipped += len(renumberings)
+        renumberings = {}
 
-        if matricule in existing_matricules or matricule in seen_matricules:
-            duplicates += 1
-            continue
-        if identity_key in existing_identities or identity_key in seen_identities:
-            duplicates += 1
-            continue
+    to_create: list[_ImportRow] = []
+    for row in new_rows:
+        holder = registered_by_key.get(row.key)
+        if holder is not None and holder.id not in renumberings:
+            report.errors.append(_number_taken(row, holder.full_name))
+        else:
+            to_create.append(row)
 
-        place_of_birth = row.get("place_of_birth")
-        address = row.get("address")
+    report.created = len(to_create)
+    report.matricules_replaced = len(renumberings)
+    report.errors.sort(key=lambda error: error.row)
+    if dry_run or not (to_create or renumberings):
+        return report
 
-        db.add(
-            Student(
-                id=uuid.uuid4(),
+    # --- Écriture : une seule transaction ----------------------------------------------------------
+    try:
+        if renumberings:
+            students_result = await db.execute(select(Student).where(Student.id.in_(list(renumberings))))
+            students = list(students_result.scalars().all())
+            previous = {student.id: student.matricule for student in students}
+            # Numéro provisoire d'abord : deux élèves peuvent échanger leurs numéros sans heurter
+            # l'unicité (école, matricule), vérifiée à chaque ligne écrite.
+            for student in students:
+                student.matricule = f"~{student.id}"
+            await db.flush()
+            for student in students:
+                student.matricule = renumberings[student.id].matricule
+            await db.flush()
+            await audit_service.record_audit_event(
+                db,
                 school_id=school_id,
                 organization_id=organization_id,
-                matricule=matricule,
-                first_name=first_name,
-                last_name=last_name,
-                date_of_birth=date_of_birth,
-                sex=sex,
-                place_of_birth=str(place_of_birth).strip() if place_of_birth else None,
-                address=str(address).strip() if address else None,
+                actor_user_id=actor_user_id,
+                action=audit_service.ACTION_STUDENT_MATRICULES_REPLACED,
+                entity_type=audit_service.ENTITY_STUDENT,
+                entity_id=None,
+                summary=f"Import d'élèves : {len(students)} matricule(s) remplacé(s) par ceux du fichier",
+                metadata={
+                    "replaced_count": len(students),
+                    "replaced": [
+                        {
+                            "student_id": str(student.id),
+                            "from": previous[student.id],
+                            "to": renumberings[student.id].matricule,
+                        }
+                        for student in students
+                    ],
+                },
             )
-        )
-        seen_matricules.add(matricule)
-        seen_identities.add(identity_key)
-        created += 1
-
-    await db.commit()
-    return StudentImportReport(total_rows=len(rows), created=created, duplicates_skipped=duplicates, errors=errors)
+        for row in to_create:
+            db.add(
+                Student(
+                    id=uuid.uuid4(),
+                    school_id=school_id,
+                    organization_id=organization_id,
+                    matricule=row.matricule,
+                    first_name=row.first_name,
+                    last_name=row.last_name,
+                    date_of_birth=row.date_of_birth,
+                    sex=row.sex,
+                    place_of_birth=row.place_of_birth,
+                    address=row.address,
+                )
+            )
+        await db.commit()
+    except IntegrityError as exc:
+        # Un autre ajout a pris l'un de ces numéros entre la lecture et l'écriture : rien n'est gardé.
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="La liste des élèves a changé pendant l'import : rien n'a été enregistré. Relancez l'import.",
+        ) from exc
+    return report
 
 
 # --- Validation des uploads (photo / documents) ---------------------------------
