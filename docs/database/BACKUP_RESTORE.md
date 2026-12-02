@@ -3,6 +3,11 @@
 Phase 7.3 (backup & pilot readiness). Décrit la stratégie minimale de sauvegarde/restauration
 de la base PostgreSQL d'EduLinkage, testée réellement (voir rapport Phase 7.3).
 
+**Production (2026-12-02)** : l'état réel des sauvegardes du serveur, l'essai de restauration depuis
+Backblaze et la surveillance sont dans
+[`docs/deployment/BACKUPS_PRODUCTION.md`](../deployment/BACKUPS_PRODUCTION.md). Les passages
+« Production (future) » ci-dessous datent d'avant la mise en service.
+
 **Important (Phase 14)** : ce document ne couvre QUE PostgreSQL. Les fichiers écrits par
 `StorageProvider` (photos élèves, documents, logos, PDF de bulletins) sont sauvegardés
 séparément — voir [`docs/database/STORAGE_BACKUP_RESTORE.md`](STORAGE_BACKUP_RESTORE.md). Ne

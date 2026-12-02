@@ -185,6 +185,10 @@ class Settings(BaseSettings):
     billing_phone: str = ""
     billing_email: str = ""
 
+    # 2026-12-02 — destinataire des messages du serveur (sauvegarde en échec, contrôle hebdomadaire, voir
+    # app/jobs/ops_alert.py). Vide = billing_email.
+    ops_alert_email: str = ""
+
     # Paiement en ligne des abonnements (Phase 29, lot B) — PayGate Global, méthode DIRECTE
     # (`POST /api/v1/pay`) : la redirection et le « Checkout » de PayGate placent la clé API dans
     # l'URL vue par le navigateur, critère éliminatoire du cadrage (§4.3). Voir
