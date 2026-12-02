@@ -22,6 +22,12 @@
 # réellement) avant que ce script ne se termine avec succès. Un échec d'upload ou de
 # vérification distante fait échouer ce script au même titre qu'un échec du backup local.
 #
+# 2026-12-02 — rien ne part plus en clair : base, fichiers et réglages du serveur sont chiffrés avant
+# l'envoi (scripts/lib/backup-crypto.sh), et chaque copie chiffrée est rouverte et comparée à l'original
+# avant de partir. Sans phrase secrète enregistrée, le script échoue (alerte e-mail) après les copies
+# locales : jamais de repli silencieux vers un envoi en clair. Les réglages (.env, nginx, unités systemd)
+# n'existent QUE chiffrés : ils ne sont jamais écrits en clair dans backups/.
+#
 # La rétention LOCALE et la conservation DISTANTE sont indépendantes : ce script n'efface
 # jamais rien sur Backblaze.
 #
@@ -30,6 +36,8 @@ set -euo pipefail
 export RCLONE_CONFIG="${RCLONE_CONFIG:-/home/edusphere/.config/rclone/rclone.conf}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/lib/backup-crypto.sh
+source "$SCRIPT_DIR/lib/backup-crypto.sh"
 SERVICE="${1:-db}"
 BACKUP_DIR="${BACKUP_DIR:-backups}"
 RETENTION_DAYS="${RETENTION_DAYS:-7}"
@@ -67,11 +75,6 @@ if [ -z "$STORAGE_FILE" ] || [ ! -s "$STORAGE_FILE" ]; then
   exit 1
 fi
 echo "Archive storage produite par cette exécution : $STORAGE_FILE"
-
-# Empreintes associées à CETTE exécution (déjà produites par les deux scripts ci-dessus quand
-# sha256sum est disponible sur l'hôte).
-DUMP_SHA256="${DUMP_FILE}.sha256"
-STORAGE_SHA256="${STORAGE_FILE}.sha256"
 
 echo "=== Vérification locale avant envoi distant ==="
 for f in "$DUMP_FILE" "$STORAGE_FILE"; do
@@ -120,17 +123,64 @@ if [ -n "$EXTERNAL_BACKUP_DIR" ]; then
   done
 fi
 
+echo "=== Chiffrement avant envoi ==="
+if ! backup_passphrase_ready; then
+  echo "ERREUR: phrase secrète des sauvegardes absente ou illisible — rien n'est envoyé en clair sur Backblaze." \
+       "Les copies locales ci-dessus restent valides. Voir scripts/backup-passphrase-setup.sh." >&2
+  exit 1
+fi
+SEALED_DIR="$(mktemp -d "${BACKUP_DIR}/.envoi.XXXXXX")"
+trap 'rm -rf "$SEALED_DIR"' EXIT
+
+# Chiffre un fichier, puis rouvre la copie chiffrée et la compare à l'original : une copie qu'on ne sait pas
+# rouvrir ne part jamais.
+seal_file() {
+  local source_file="$1" sealed
+  sealed="${SEALED_DIR}/$(basename "$source_file").gpg"
+  backup_encrypt_to "$sealed" < "$source_file" || return 1
+  [ "$(backup_decrypt "$sealed" | sha256sum)" = "$(sha256sum < "$source_file")" ]
+}
+
+for f in "$DUMP_FILE" "$STORAGE_FILE"; do
+  if ! seal_file "$f"; then
+    echo "ERREUR: chiffrement ou relecture en échec pour $f — rien n'est envoyé." >&2
+    exit 1
+  fi
+  echo "Chiffré et relu à l'identique : $(basename "$f").gpg"
+done
+
+# Réglages du serveur, sans lesquels il faudrait tout reconfigurer à la main. Le fichier de la phrase secrète
+# et la clé Backblaze n'en font pas partie : il les faut AVANT de pouvoir ouvrir cette copie.
+SETTINGS_STAMP="$(basename "$DUMP_FILE" .dump)"
+SETTINGS_SEALED="${SEALED_DIR}/reglages_${SETTINGS_STAMP#edulinkage_}.tar.gz.gpg"
+SETTINGS_PATHS=()
+for f in "$PWD/.env" "${NGINX_SITES_DIR:-/etc/nginx/sites-available}"/*edulinkage* "${SYSTEMD_DIR:-/etc/systemd/system}"/edusphere-*; do
+  [ -r "$f" ] && SETTINGS_PATHS+=("${f#/}")
+done
+if [ ! -r "$PWD/.env" ]; then
+  echo "ERREUR: .env introuvable ou illisible — réglages du serveur non sauvegardés, rien n'est envoyé." >&2
+  exit 1
+fi
+if ! tar -czf - -C / "${SETTINGS_PATHS[@]}" | backup_encrypt_to "$SETTINGS_SEALED" ||
+  ! backup_decrypt "$SETTINGS_SEALED" | tar -tzf - > /dev/null; then
+  echo "ERREUR: sauvegarde chiffrée des réglages en échec — rien n'est envoyé." >&2
+  exit 1
+fi
+echo "Réglages du serveur chiffrés et relus : ${#SETTINGS_PATHS[@]} élément(s)."
+
 echo "=== Envoi vers Backblaze B2 (${RCLONE_REMOTE}:${RCLONE_BACKUP_PATH}/) ==="
 if ! command -v rclone > /dev/null 2>&1; then
   echo "ERREUR: rclone est introuvable dans le PATH — impossible d'envoyer vers Backblaze." >&2
   exit 1
 fi
 
-# Fichiers de CETTE exécution à envoyer : dump + archive storage, et leurs empreintes SHA-256
-# quand elles existent (absentes seulement si sha256sum n'est pas disponible sur l'hôte).
-UPLOAD_FILES=("$DUMP_FILE" "$STORAGE_FILE")
-[ -e "$DUMP_SHA256" ] && UPLOAD_FILES+=("$DUMP_SHA256")
-[ -e "$STORAGE_SHA256" ] && UPLOAD_FILES+=("$STORAGE_SHA256")
+# Fichiers de CETTE exécution à envoyer : uniquement les copies chiffrées, chacune avec l'empreinte du
+# fichier chiffré (vérifiable sans la phrase secrète).
+UPLOAD_FILES=()
+for f in "$SEALED_DIR"/*.gpg; do
+  (cd "$SEALED_DIR" && sha256sum "$(basename "$f")" > "$(basename "$f").sha256")
+  UPLOAD_FILES+=("$f" "${f}.sha256")
+done
 
 REMOTE_TARGET="${RCLONE_REMOTE}:${RCLONE_BACKUP_PATH}/"
 for f in "${UPLOAD_FILES[@]}"; do
