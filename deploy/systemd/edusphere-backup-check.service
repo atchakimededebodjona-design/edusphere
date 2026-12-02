@@ -1,0 +1,23 @@
+# EduLinkage — contrôle hebdomadaire des sauvegardes : restaure la dernière copie Backblaze dans une base
+# jetable, puis envoie un compte rendu (2026-12-02).
+#
+# Fichier PRÉPARÉ dans ce dépôt, PAS installé automatiquement — voir docs/deployment/BACKUPS_PRODUCTION.md.
+
+[Unit]
+Description=EduLinkage - controle hebdomadaire des sauvegardes (restauration d'essai)
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+OnFailure=edusphere-alert@%n.service
+
+[Service]
+Type=oneshot
+User=edusphere
+Group=edusphere
+WorkingDirectory=/opt/edusphere
+ExecStart=/usr/bin/bash scripts/backup-restore-check.sh --email
+TimeoutStartSec=30min
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full

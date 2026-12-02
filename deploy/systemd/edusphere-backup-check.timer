@@ -1,0 +1,13 @@
+# Chaque lundi à 04:00 (heure du serveur, UTC) : après la sauvegarde de la nuit (02:30, plus 15 minutes au
+# hasard) et avant les rappels de 06:00. Persistent=true : si le serveur était éteint, dès son retour.
+
+[Unit]
+Description=Timer hebdomadaire - controle des sauvegardes EduLinkage
+
+[Timer]
+OnCalendar=Mon *-*-* 04:00:00
+Persistent=true
+Unit=edusphere-backup-check.service
+
+[Install]
+WantedBy=timers.target

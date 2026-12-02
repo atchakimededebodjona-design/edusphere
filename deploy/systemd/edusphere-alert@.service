@@ -1,0 +1,27 @@
+# EduLinkage — e-mail à l'exploitant quand une tâche du serveur échoue (2026-12-02).
+#
+# Fichier PRÉPARÉ dans ce dépôt, PAS installé automatiquement — voir docs/deployment/BACKUPS_PRODUCTION.md.
+# Déclenché par `OnFailure=edusphere-alert@%n.service` dans l'unité surveillée : %i = nom de cette unité.
+
+[Unit]
+Description=EduLinkage - alerte par e-mail, echec de %i
+After=docker.service
+# 12 essais au plus sur une journée (voir Restart ci-dessous), puis abandon.
+StartLimitIntervalSec=1d
+StartLimitBurst=12
+
+[Service]
+Type=oneshot
+User=edusphere
+Group=edusphere
+# Lecture seule du journal systemd, pour joindre les dernières lignes de la tâche en échec.
+SupplementaryGroups=systemd-journal
+WorkingDirectory=/opt/edusphere
+ExecStart=/usr/bin/bash scripts/ops-alert-failure.sh %i
+# API en cours de redémarrage ou messagerie injoignable : nouvel essai toutes les 10 minutes.
+Restart=on-failure
+RestartSec=10min
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
