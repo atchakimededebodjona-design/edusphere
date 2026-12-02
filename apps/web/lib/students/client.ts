@@ -105,11 +105,34 @@ export type StudentDocument = {
 
 export type StudentImportRowError = { row: number; reason: string };
 
+export type StudentImportMatriculeDifference = {
+  row: number;
+  full_name: string;
+  current_matricule: string;
+  file_matricule: string;
+};
+
 export type StudentImportReport = {
+  dry_run: boolean;
   total_rows: number;
   created: number;
   duplicates_skipped: number;
+  /** `row` 0 : le fichier entier est en cause (colonne introuvable, fichier illisible...). */
   errors: StudentImportRowError[];
+  matricules_replaced: number;
+  matricule_differences: StudentImportMatriculeDifference[];
+  matricule_column: number | null;
+  available_columns: { index: number; label: string }[];
+  sample: { row: number; matricule: string; full_name: string }[];
+};
+
+export type StudentImportOptions = {
+  /** Colonne choisie par l'utilisateur ; sinon reconnue par son en-tête. */
+  matriculeColumn?: number;
+  /** Donner aux élèves déjà enregistrés le matricule du fichier. */
+  replaceMatricules?: boolean;
+  /** Aperçu : même rapport, rien n'est enregistré. */
+  dryRun?: boolean;
 };
 
 // Modification en masse — STATUT uniquement (voir students/schemas.py::StudentBulkStatusUpdate) :
@@ -273,11 +296,14 @@ export const students = {
   deletePhoto: async (id: string): Promise<void> => {
     await apiFetch(`/api/v1/students/${id}/photo`, { method: "DELETE" });
   },
-  import: async (schoolId: string, file: File): Promise<StudentImportReport> => {
+  import: async (schoolId: string, file: File, options: StudentImportOptions = {}): Promise<StudentImportReport> => {
     const form = new FormData();
     form.append("school_id", schoolId);
     form.append("file", file);
-    const response = await apiFetch("/api/v1/students/import", { method: "POST", body: form });
+    if (options.matriculeColumn !== undefined) form.append("matricule_column", String(options.matriculeColumn));
+    if (options.replaceMatricules) form.append("replace_matricules", "true");
+    const path = `/api/v1/students/import?dry_run=${options.dryRun ?? false}`;
+    const response = await apiFetch(path, { method: "POST", body: form });
     return response.json();
   },
 };

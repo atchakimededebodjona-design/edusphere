@@ -52,6 +52,9 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+MATRICULE_TAKEN_DETAIL = "Ce matricule est déjà attribué à un autre élève de l'école."
+
+
 async def _delete_storage_file_best_effort(path: str, *, context: str) -> None:
     """Supprime un fichier de stockage dont la base de données n'a PLUS aucune référence (la ligne
     DB a déjà été supprimée/mise à jour et committée avec succès avant cet appel — c'est elle
@@ -215,7 +218,7 @@ async def create_student(payload: StudentCreate, db: DbSession, current_user: Cu
         await db.commit()
     except IntegrityError as exc:
         await db.rollback()
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A student with this matricule already exists") from exc
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=MATRICULE_TAKEN_DETAIL) from exc
     return student
 
 
@@ -448,9 +451,15 @@ async def update_student(
     for field, value in updates.items():
         setattr(student, field, value)
 
-    await db.flush()
-    await db.refresh(student)
-    await db.commit()
+    try:
+        await db.flush()
+        await db.refresh(student)
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        if "uq_student_school_matricule" not in str(exc.orig):
+            raise
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=MATRICULE_TAKEN_DETAIL) from exc
     return student
 
 
@@ -460,10 +469,23 @@ async def import_students(
     current_user: CurrentUser,
     school_id: uuid.UUID = Form(...),
     file: UploadFile = File(...),
+    matricule_column: int | None = Form(None, ge=0),
+    replace_matricules: bool = Form(False),
+    dry_run: bool = Query(False),
 ) -> StudentImportReport:
+    """Voir service.py::import_students. `dry_run=true` : aperçu, aucune écriture."""
     school = await _get_school_or_404(db, school_id)
     await ensure_permission(db, current_user, "students.manage", organization_id=school.organization_id, school_id=school.id)
-    return await service.import_students(db, school.id, school.organization_id, file)
+    return await service.import_students(
+        db,
+        school.id,
+        school.organization_id,
+        file,
+        actor_user_id=current_user.id,
+        matricule_column=matricule_column,
+        replace_matricules=replace_matricules,
+        dry_run=dry_run,
+    )
 
 
 # --- Photo -----------------------------------------------------------------------
