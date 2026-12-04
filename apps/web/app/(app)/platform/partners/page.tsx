@@ -8,7 +8,13 @@ import { Alert, Badge, Card } from "@/components/ui/Surface";
 import { toErrorMessage } from "@/lib/api/useAsyncData";
 import { useAuth } from "@/lib/auth/useAuth";
 import { platformCommissions } from "@/lib/commissions/client";
-import { createPlatformPartner, listPlatformPartners, setPlatformPartnerSuspended, type PlatformPartner } from "@/lib/platform/client";
+import {
+  createPlatformPartner,
+  listPlatformPartners,
+  resendPlatformPartnerActivation,
+  setPlatformPartnerSuspended,
+  type PlatformPartner,
+} from "@/lib/platform/client";
 import { formatDate, PlatformListPage } from "../PlatformListPage";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -42,7 +48,9 @@ function CreatePartnerForm({ onCreated }: { onCreated: () => void }) {
         email: email.trim(),
         phone: phone.trim() || null,
       });
-      setSuccess(`Partenaire « ${created.partner.display_name} » créé. Un lien d'activation a été envoyé par email.`);
+      setSuccess(
+        `Partenaire « ${created.partner.display_name} » créé. Un lien d'activation a été envoyé par email : il passera de « En attente » à « Actif » quand il aura choisi son mot de passe.`,
+      );
       setDisplayName("");
       setFullName("");
       setEmail("");
@@ -149,12 +157,31 @@ function CommissionRateCell({ partner, canManage, onSaved }: { partner: Platform
   );
 }
 
-/** 2026-12-01 — statut du partenaire, et suspension / réactivation par la plateforme. */
+/** 2026-12-01 — statut du partenaire, et suspension / réactivation par la plateforme.
+ * 2026-12-04 — « Actif » seulement quand le partenaire a choisi son mot de passe par le lien reçu ; « En attente »
+ * avant, avec de quoi lui renvoyer un lien (il ne vaut que 30 minutes). */
 function PartnerStatusCell({ partner, canManage, onSaved }: { partner: PlatformPartner; canManage: boolean; onSaved: () => void }) {
   const active = partner.status === "ACTIVE";
+  const waiting = active && !partner.has_chosen_password;
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  async function resend() {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await resendPlatformPartnerActivation(partner.id);
+      setNotice("Nouveau lien envoyé, valable 30 minutes.");
+    } catch (err) {
+      setError(toErrorMessage(err));
+      onSaved(); // il a peut-être choisi son mot de passe entre-temps : la liste se met à jour
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function apply() {
     setBusy(true);
@@ -173,9 +200,15 @@ function PartnerStatusCell({ partner, canManage, onSaved }: { partner: PlatformP
 
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <Badge tone={active ? "success" : "neutral"}>{active ? "Actif" : "Suspendu"}</Badge>
+      <Badge tone={waiting ? "info" : active ? "success" : "neutral"}>{waiting ? "En attente" : active ? "Actif" : "Suspendu"}</Badge>
+      {waiting && <span className="text-xs text-slate-600">mot de passe pas encore choisi</span>}
       {!active && partner.status_updated_at && (
         <span className="text-xs text-slate-600">depuis le {formatDate(partner.status_updated_at)}</span>
+      )}
+      {canManage && waiting && (
+        <Button type="button" size="sm" variant="quiet" disabled={busy} onClick={resend}>
+          Renvoyer le lien
+        </Button>
       )}
       {canManage && (
         <Button
@@ -184,11 +217,17 @@ function PartnerStatusCell({ partner, canManage, onSaved }: { partner: PlatformP
           variant={active ? "quietDanger" : "quiet"}
           onClick={() => {
             setError(null);
+            setNotice(null);
             setConfirming(true);
           }}
         >
           {active ? "Suspendre" : "Réactiver"}
         </Button>
+      )}
+      {notice && (
+        <span role="status" className="w-full text-xs font-medium text-emerald-800">
+          {notice}
+        </span>
       )}
       {error && (
         <span role="alert" className="w-full text-xs font-medium text-red-700">

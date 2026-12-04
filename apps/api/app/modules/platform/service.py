@@ -232,6 +232,7 @@ async def resolve_or_create_school_admin(
             full_name=full_name,
             phone=admin_input.phone,
             hashed_password=hash_password(password),
+            password_set_at=datetime.now(timezone.utc),
         )
         db.add(user)
         await db.flush()
@@ -578,7 +579,9 @@ async def role_codes_by_user(db: AsyncSession, user_ids: list[uuid.UUID]) -> dic
     return {user_id: sorted(values) for user_id, values in codes.items()}
 
 
-async def list_partners(db: AsyncSession, page: int, page_size: int) -> tuple[list[tuple[Partner, int]], int]:
+async def list_partners(
+    db: AsyncSession, page: int, page_size: int
+) -> tuple[list[tuple[Partner, User, int]], int]:
     await set_platform_wide_context(db)
     enrollment_counts = (
         select(PartnerSchoolEnrollment.partner_id, func.count().label("enrollment_count"))
@@ -587,18 +590,19 @@ async def list_partners(db: AsyncSession, page: int, page_size: int) -> tuple[li
         .subquery()
     )
     result = await db.execute(
-        select(Partner, func.coalesce(enrollment_counts.c.enrollment_count, 0))
+        select(Partner, User, func.coalesce(enrollment_counts.c.enrollment_count, 0))
+        .join(User, User.id == Partner.user_id)
         .outerjoin(enrollment_counts, enrollment_counts.c.partner_id == Partner.id)
         .order_by(Partner.created_at.desc(), Partner.id)
         .offset((page - 1) * page_size)
         .limit(page_size)
     )
-    return [(partner, int(count)) for partner, count in result.all()], await _count(db, Partner)
+    return [(partner, user, int(count)) for partner, user, count in result.all()], await _count(db, Partner)
 
 
 async def set_partner_suspended(
     db: AsyncSession, actor_id: uuid.UUID, partner_id: uuid.UUID, suspended: bool
-) -> tuple[Partner, int]:
+) -> tuple[Partner, User, int]:
     """Suspend ou réactive un partenaire (2026-12-01). Suspendu : son espace lui est fermé
     (partners/service.py::get_own_partner) et aucune commission n'est créée pour un paiement confirmé
     pendant la suspension (commissions/service.py). Ses écoles ne sont pas touchées, et son compte peut
@@ -617,11 +621,69 @@ async def set_partner_suspended(
     await db.commit()
     await set_platform_wide_context(db)
     await db.refresh(partner)
+    user, count = await _partner_user_and_count(db, partner)
+    logger.info("Partenaire %s %s par la plateforme (par %s).", partner.id, "suspendu" if suspended else "réactivé", actor_id)
+    return partner, user, count
+
+
+async def _partner_user_and_count(db: AsyncSession, partner: Partner) -> tuple[User, int]:
+    """Contexte plateforme déjà posé par l'appelant."""
+    user = (await db.execute(select(User).where(User.id == partner.user_id))).scalar_one()
     count = await db.scalar(
         select(func.count()).select_from(PartnerSchoolEnrollment).where(PartnerSchoolEnrollment.partner_id == partner.id)
     )
-    logger.info("Partenaire %s %s par la plateforme (par %s).", partner.id, "suspendu" if suspended else "réactivé", actor_id)
-    return partner, int(count or 0)
+    return user, int(count or 0)
+
+
+async def _send_partner_activation(email: str, raw_token: str) -> bool:
+    return await send_email_best_effort(
+        email,
+        "Bienvenue sur EduLinkage — activez votre compte partenaire",
+        f"Un compte partenaire a été créé pour vous sur EduLinkage. Pour définir votre mot de passe, "
+        f"ouvrez ce lien (valable {PASSWORD_RESET_TOKEN_EXPIRE_MINUTES} minutes) :\n"
+        f"{settings.public_web_base_url}/reset-password?token={raw_token}",
+    )
+
+
+async def resend_partner_activation(
+    db: AsyncSession, actor_id: uuid.UUID, partner_id: uuid.UUID
+) -> tuple[Partner, User, int, str | None]:
+    """Renvoie le lien d'activation à un partenaire qui n'a pas encore choisi son mot de passe (2026-12-04) : le
+    lien ne vaut que 30 minutes. Un lien précédent encore valable le reste ; le premier utilisé annule les autres
+    (auth/service.py::reset_password). Contrairement à la création, un envoi refusé est une erreur : la plateforme
+    attend de savoir si le message est parti."""
+    await set_platform_wide_context(db)
+    partner = (await db.execute(select(Partner).where(Partner.id == partner_id))).scalar_one_or_none()
+    if partner is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Partner not found")
+    user, count = await _partner_user_and_count(db, partner)
+    if user.has_chosen_password:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="Ce partenaire a déjà choisi son mot de passe : son compte est actif."
+        )
+    if partner.status != PARTNER_STATUS_ACTIVE or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="Ce compte est suspendu ou désactivé : réactivez-le avant de renvoyer le lien."
+        )
+    raw_token = generate_opaque_token()
+    db.add(
+        PasswordResetToken(
+            id=uuid.uuid4(),
+            user_id=user.id,
+            token_hash=hash_opaque_token(raw_token),
+            expires_at=datetime.now(timezone.utc) + timedelta(minutes=PASSWORD_RESET_TOKEN_EXPIRE_MINUTES),
+        )
+    )
+    await db.commit()
+    await set_platform_wide_context(db)
+    await db.refresh(partner)
+    await db.refresh(user)
+    if not await _send_partner_activation(user.email, raw_token):
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY, detail="L'e-mail n'a pas pu être envoyé. Réessayez dans quelques minutes."
+        )
+    logger.info("Partenaire %s : lien d'activation renvoyé (par %s).", partner.id, actor_id)
+    return partner, user, count, None if settings.environment == "production" else raw_token
 
 
 async def create_partner(db: AsyncSession, payload: PlatformPartnerCreate) -> tuple[Partner, User, str | None]:
@@ -699,12 +761,6 @@ async def create_partner(db: AsyncSession, payload: PlatformPartnerCreate) -> tu
 
     # Envoi APRÈS le commit (même principe que users/service.py, Sprint 1.7) : jamais d'email
     # pointant vers un compte qui n'existe pas réellement.
-    await send_email_best_effort(
-        user.email,
-        "Bienvenue sur EduLinkage — activez votre compte partenaire",
-        f"Un compte partenaire a été créé pour vous sur EduLinkage. Pour définir votre mot de passe, "
-        f"ouvrez ce lien (valable {PASSWORD_RESET_TOKEN_EXPIRE_MINUTES} minutes) :\n"
-        f"{settings.public_web_base_url}/reset-password?token={raw_token}",
-    )
+    await _send_partner_activation(user.email, raw_token)
     dev_reset_token = None if settings.environment == "production" else raw_token
     return partner, user, dev_reset_token

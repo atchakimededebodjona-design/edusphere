@@ -71,10 +71,13 @@ async def test_platform_lists_expose_metadata_of_all_tenants(client: AsyncClient
     assert by_id[data["user"]["id"]]["role_codes"] == ["SCHOOL_ADMIN"]
     assert by_id[partner["user_id"]]["role_codes"] == ["PARTNER_ADMIN"]
     # Métadonnées seulement (jamais téléphone ni mot de passe). 2026-11-18 (migration 0035) : `deleted_at`,
-    # date de suppression d'un compte par la plateforme.
-    assert set(by_id[data["user"]["id"]].keys()) == {
-        "id", "email", "full_name", "is_active", "created_at", "role_codes", "deleted_at"
-    }
+    # date de suppression d'un compte par la plateforme. 2026-12-04 (migration 0041) : `has_chosen_password`, un oui
+    # ou non pour afficher « En attente » ou « Actif », jamais le mot de passe ni la date de son choix.
+    for account_id in (data["user"]["id"], partner["user_id"]):
+        assert set(by_id[account_id].keys()) == {
+            "id", "email", "full_name", "is_active", "created_at", "role_codes", "deleted_at", "has_chosen_password"
+        }
+        assert by_id[account_id]["has_chosen_password"] is True
 
     partners = (await client.get(f"/api/v1/platform/partners{params}", headers=owner["headers"])).json()
     assert partner["partner"]["id"] in {p["id"] for p in partners["items"]}

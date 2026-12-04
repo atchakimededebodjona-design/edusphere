@@ -181,6 +181,7 @@ def _account_out(user: User, role_codes: list[str]) -> PlatformAccountOut:
         created_at=user.created_at,
         role_codes=role_codes,
         deleted_at=user.deleted_at,
+        has_chosen_password=user.has_chosen_password,
     )
 
 
@@ -231,7 +232,7 @@ async def delete_platform_account(
     return await _account_after(db, user)
 
 
-def _partner_out(partner: Partner, enrollment_count: int) -> PlatformPartnerOut:
+def _partner_out(partner: Partner, user: User, enrollment_count: int) -> PlatformPartnerOut:
     return PlatformPartnerOut(
         id=partner.id,
         user_id=partner.user_id,
@@ -243,6 +244,7 @@ def _partner_out(partner: Partner, enrollment_count: int) -> PlatformPartnerOut:
         enrollment_count=enrollment_count,
         commission_rate=partner.commission_rate,
         status_updated_at=partner.status_updated_at,
+        has_chosen_password=user.has_chosen_password,
     )
 
 
@@ -254,7 +256,7 @@ def _partner_out(partner: Partner, enrollment_count: int) -> PlatformPartnerOut:
 async def list_platform_partners(db: DbSession, page: Page = 1, page_size: PageSize = 20) -> PlatformPartnersPage:
     rows, total = await service.list_partners(db, page, page_size)
     return PlatformPartnersPage(
-        items=[_partner_out(partner, count) for partner, count in rows], **_page_meta(page, page_size, total)
+        items=[_partner_out(partner, user, count) for partner, user, count in rows], **_page_meta(page, page_size, total)
     )
 
 
@@ -288,14 +290,20 @@ PartnerManager = Annotated[User, Depends(require_permission("platform.partners.m
 
 @router.post("/platform/partners/{partner_id}/suspend", response_model=PlatformPartnerOut)
 async def suspend_platform_partner(partner_id: uuid.UUID, db: DbSession, actor: PartnerManager) -> PlatformPartnerOut:
-    partner, count = await service.set_partner_suspended(db, actor.id, partner_id, suspended=True)
-    return _partner_out(partner, count)
+    return _partner_out(*await service.set_partner_suspended(db, actor.id, partner_id, suspended=True))
 
 
 @router.post("/platform/partners/{partner_id}/reactivate", response_model=PlatformPartnerOut)
 async def reactivate_platform_partner(partner_id: uuid.UUID, db: DbSession, actor: PartnerManager) -> PlatformPartnerOut:
-    partner, count = await service.set_partner_suspended(db, actor.id, partner_id, suspended=False)
-    return _partner_out(partner, count)
+    return _partner_out(*await service.set_partner_suspended(db, actor.id, partner_id, suspended=False))
+
+
+@router.post("/platform/partners/{partner_id}/resend-activation", response_model=PlatformPartnerCreated)
+async def resend_platform_partner_activation(
+    partner_id: uuid.UUID, db: DbSession, actor: PartnerManager
+) -> PlatformPartnerCreated:
+    partner, user, count, dev_reset_token = await service.resend_partner_activation(db, actor.id, partner_id)
+    return PlatformPartnerCreated(partner=_partner_out(partner, user, count), dev_reset_token=dev_reset_token)
 
 
 @router.post(
@@ -305,5 +313,5 @@ async def reactivate_platform_partner(partner_id: uuid.UUID, db: DbSession, acto
     dependencies=[Depends(require_permission("platform.partners.manage"))],
 )
 async def create_platform_partner(payload: PlatformPartnerCreate, db: DbSession) -> PlatformPartnerCreated:
-    partner, _user, dev_reset_token = await service.create_partner(db, payload)
-    return PlatformPartnerCreated(partner=_partner_out(partner, 0), dev_reset_token=dev_reset_token)
+    partner, user, dev_reset_token = await service.create_partner(db, payload)
+    return PlatformPartnerCreated(partner=_partner_out(partner, user, 0), dev_reset_token=dev_reset_token)

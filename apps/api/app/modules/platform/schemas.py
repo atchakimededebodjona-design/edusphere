@@ -137,6 +137,8 @@ class PlatformAccountOut(BaseModel):
     role_codes: list[str]
     # Migration 0035 — compte supprimé (données personnelles effacées) : date de la suppression.
     deleted_at: datetime | None = None
+    # Migration 0041 — False : invitation envoyée, mot de passe pas encore choisi (« En attente »).
+    has_chosen_password: bool
 
 
 class PlatformAccountDelete(BaseModel):
@@ -158,6 +160,9 @@ class PlatformPartnerOut(BaseModel):
     commission_rate: Decimal
     # Suspension (migration 0037) : date du dernier changement de statut, NULL s'il n'a jamais changé.
     status_updated_at: datetime | None = None
+    # Migration 0041 — `status` ne dit que « suspendu ou non ». Le partenaire n'est affiché « Actif » que s'il a
+    # choisi son mot de passe par le lien reçu ; « En attente » sinon.
+    has_chosen_password: bool
 
 
 class PlatformPartnerCreate(BaseModel):
