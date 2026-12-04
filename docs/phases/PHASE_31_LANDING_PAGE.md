@@ -99,3 +99,15 @@ La connexion, l'oubli de mot de passe, le renouvellement de session, les paiemen
 - Incident sans conséquence : la commande de retour arrière a été collée par erreur juste après le test, puis le réglage a été remis et vérifié de nouveau.
 
 Documentation : `.env.example` et `docs/deployment/PRODUCTION_CONFIGURATION.md`, paragraphe « Adresse réelle des visiteurs ».
+
+## 5. Mise à jour du 2026-12-04
+
+**Demande de l'exploitant** : retirer l'annonce « Devenez partenaire », uniquement de la page d'accueil, et mettre la page à jour avec les nouveautés de l'application.
+
+- **Annonce partenaire** : la section, le lien « Partenaires » du menu et « Devenir partenaire » du pied de page ne sont plus affichés. Le programme, l'espace partenaire et les commissions ne changent pas. Le fichier `components/landing/PartnerSection.tsx` est gardé tel quel : pour remettre l'annonce, il suffit de l'afficher de nouveau dans `app/page.tsx` et de rétablir les deux liens.
+- **Nouveautés ajoutées** (20 fonctionnalités au lieu de 16) : emploi du temps, espace élève, import des listes avec les matricules de l'école, fonctionnement sans internet, alertes sur téléphone, photos, compte caissier, annonces par destinataires.
+- **Formulations à respecter** :
+  - sans internet, seuls l'appel, la saisie des notes et la caisse continuent ;
+  - les alertes sur téléphone concernent les annonces, pas toutes les notifications ;
+  - sauvegardes : une copie chiffrée chaque nuit, hors du serveur (`docs/deployment/BACKUPS_PRODUCTION.md`).
+- **Vérifications** : page entière sur ordinateur et téléphone (32 contrôles), accessibilité des pages publiques (131), pages de l'espace partenaire toujours accessibles.

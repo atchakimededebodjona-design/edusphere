@@ -1,4 +1,4 @@
-import { BellIcon, CheckCircleIcon, CreditCardIcon } from "@/components/landing/icons";
+import { BellIcon, CheckCircleIcon, ClockIcon, CreditCardIcon } from "@/components/landing/icons";
 
 // Composition illustrative de l'espace parent — écran fictif générique (aucun vrai compte, aucune
 // vraie donnée), construite en React/Tailwind, pas une capture d'écran de l'application réelle.
@@ -28,6 +28,17 @@ export function PhoneMockup() {
                   Présente aujourd&apos;hui
                 </span>
                 <span className="font-semibold text-brand-text">Moy. 15,4/20</span>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-100 p-3 shadow-sm">
+              <span className="flex items-center gap-1.5 text-[11px] font-semibold text-brand-text">
+                <ClockIcon className="h-3.5 w-3.5 text-brand-blue" />
+                Emploi du temps
+              </span>
+              <div className="mt-2 flex items-center justify-between text-[11px]">
+                <span className="text-slate-700">Mathématiques</span>
+                <span className="text-slate-500">07:30 – 09:30</span>
               </div>
             </div>
 

@@ -9,7 +9,6 @@ import { AfricaSection } from "@/components/landing/AfricaSection";
 import { ProductPreview } from "@/components/landing/ProductPreview";
 import { TrustSection } from "@/components/landing/TrustSection";
 import { FinalCta } from "@/components/landing/FinalCta";
-import { PartnerSection } from "@/components/landing/PartnerSection";
 import { PricingSection } from "@/components/landing/PricingSection";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { StickyCta } from "@/components/landing/StickyCta";
@@ -17,7 +16,7 @@ import { fetchPublicPricing } from "@/lib/landing/fetchPricing";
 
 const TITLE = "EduLinkage — Une école, des liens, un avenir.";
 const DESCRIPTION =
-  "Élèves, présences, notes, bulletins, frais scolaires et caisse : EduLinkage réunit la gestion de votre école. Premier trimestre offert, paiement par Mobile Money.";
+  "Élèves, emploi du temps, bulletins, frais : toute la gestion de votre école. Appel, notes et caisse même sans internet. Premier trimestre offert.";
 
 // Métadonnées propres à cette route (landing page publique) — fusionnées avec, et prioritaires
 // sur, les métadonnées par défaut du layout racine pour cette seule page. Le layout racine et son
@@ -54,6 +53,8 @@ export const revalidate = 300;
 // (lib/landing/fetchPricing.ts). Si l'API est indisponible, la page s'affiche quand même, avec
 // « tarifs sur demande ». Les compositions de type "dashboard"/"portail parent" restent des
 // illustrations statiques (DashboardMockup, PhoneMockup, ProductPreview), jamais des données réelles.
+// 2026-12-04 — l'annonce « Devenez partenaire » (components/landing/PartnerSection.tsx) n'est plus affichée, à la
+// demande de l'exploitant. Le programme et l'espace partenaire ne changent pas.
 export default async function LandingPage() {
   const pricing = await fetchPublicPricing();
   return (
@@ -69,7 +70,6 @@ export default async function LandingPage() {
         <ProductPreview />
         <AfricaSection />
         <TrustSection />
-        <PartnerSection />
         <FinalCta />
       </main>
       <LandingFooter />
