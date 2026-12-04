@@ -278,6 +278,7 @@ async def reset_password(db: AsyncSession, token: str, new_password: str) -> Non
         raise invalid
 
     user.hashed_password = hash_password(new_password)
+    user.password_set_at = now
     reset_token.used_at = now
     # 2026-11-17 (revue de sécurité) — un nouveau mot de passe ferme TOUTES les sessions ouvertes du
     # compte : quelqu'un qui aurait volé une session (téléphone perdu, poste partagé) en est exclu,

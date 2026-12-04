@@ -140,7 +140,7 @@ export default function PlatformAccountsPage() {
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Comptes</h1>
         <p className="text-sm text-slate-600">
-          Comptes utilisateurs de la plateforme.
+          Comptes utilisateurs de la plateforme. « En attente » : la personne n&apos;a pas encore choisi son mot de passe.
           {canManage &&
             " « Désactiver » bloque l'accès tout de suite et se réactive à volonté. « Supprimer » efface définitivement le nom, l'email et le téléphone ; l'historique reste, signé « Compte supprimé »."}
         </p>
@@ -244,10 +244,13 @@ export default function PlatformAccountsPage() {
                 cell: (account) =>
                   account.deleted_at ? (
                     <Badge tone="neutral">Supprimé le {formatDate(account.deleted_at)}</Badge>
-                  ) : account.is_active ? (
+                  ) : !account.is_active ? (
+                    <Badge tone="warning">Désactivé</Badge>
+                  ) : account.has_chosen_password ? (
                     <Badge tone="success">Actif</Badge>
                   ) : (
-                    <Badge tone="warning">Désactivé</Badge>
+                    // Invitation envoyée : le titulaire n'a pas encore choisi son mot de passe.
+                    <Badge tone="info">En attente</Badge>
                   ),
               },
               { key: "created", header: "Créé le", cell: (account) => formatDate(account.created_at) },

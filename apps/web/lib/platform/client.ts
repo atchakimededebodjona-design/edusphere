@@ -112,6 +112,8 @@ export type PlatformAccount = {
   role_codes: string[];
   /** Compte supprimé par la plateforme (données personnelles effacées) — migration 0035. */
   deleted_at: string | null;
+  /** false : invitation envoyée, mot de passe pas encore choisi (« En attente ») — migration 0041. */
+  has_chosen_password: boolean;
 };
 
 export type PlatformPartner = {
@@ -127,6 +129,8 @@ export type PlatformPartner = {
   commission_rate: string;
   /** Suspension (migration 0037) : date du dernier changement de statut, null s'il n'a jamais changé. */
   status_updated_at: string | null;
+  /** false : lien d'activation envoyé, mot de passe pas encore choisi (« En attente ») — migration 0041. */
+  has_chosen_password: boolean;
 };
 
 export type PlatformPartnerCreate = {
@@ -209,6 +213,11 @@ export async function setPlatformPartnerSuspended(partnerId: string, suspended: 
   const verb = suspended ? "suspend" : "reactivate";
   const response = await apiFetch(`/api/v1/platform/partners/${encodeURIComponent(partnerId)}/${verb}`, { method: "POST" });
   return (await response.json()) as PlatformPartner;
+}
+
+/** Nouveau lien d'activation (30 minutes) pour un partenaire qui n'a pas encore choisi son mot de passe. */
+export async function resendPlatformPartnerActivation(partnerId: string): Promise<void> {
+  await apiFetch(`/api/v1/platform/partners/${encodeURIComponent(partnerId)}/resend-activation`, { method: "POST" });
 }
 
 export async function createPlatformPartner(payload: PlatformPartnerCreate): Promise<PlatformPartnerCreated> {

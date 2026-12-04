@@ -32,6 +32,15 @@ class User(Base):
     # Migration 0036 — photo d'identité (chemin dans le stockage), voir users/photo.py.
     photo_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
+    # Migration 0041 — date à laquelle le compte a eu un mot de passe CONNU de quelqu'un : choisi par le titulaire
+    # (lien reçu par e-mail), ou donné par la plateforme à la création. NULL : seulement le mot de passe aléatoire
+    # d'une invitation, donc un compte qui n'a encore jamais pu servir.
+    password_set_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    @property
+    def has_chosen_password(self) -> bool:
+        return self.password_set_at is not None or self.last_login_at is not None
+
     @property
     def has_photo(self) -> bool:
         return self.photo_path is not None
