@@ -10,7 +10,6 @@ import { whatsappLink } from "@/lib/landing/contact";
 const NAV_LINKS = [
   { href: "#fonctionnalites", label: "Fonctionnalités" },
   { href: "#tarifs", label: "Tarifs" },
-  { href: "#partenaires", label: "Partenaires" },
   { href: "#contact", label: "Contact" },
 ];
 

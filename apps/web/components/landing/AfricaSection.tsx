@@ -1,5 +1,5 @@
 import { ScrollReveal } from "@/components/landing/ScrollReveal";
-import { CheckCircleIcon, ShieldIcon, TrendingUpIcon, UsersIcon } from "@/components/landing/icons";
+import { SmartphoneIcon, TrendingUpIcon, UsersIcon, WifiOffIcon } from "@/components/landing/icons";
 
 const PILLARS = [
   {
@@ -8,19 +8,19 @@ const PILLARS = [
     text: "Une expérience claire pour les équipes scolaires.",
   },
   {
-    icon: CheckCircleIcon,
-    title: "Accessibilité",
-    text: "Une plateforme pensée pour fonctionner sur les appareils utilisés au quotidien.",
+    icon: WifiOffIcon,
+    title: "Même sans internet",
+    text: "L'appel, la saisie des notes et la caisse continuent pendant une coupure. Tout s'envoie au retour du réseau.",
+  },
+  {
+    icon: SmartphoneIcon,
+    title: "Sur votre téléphone",
+    text: "EduLinkage s'installe depuis le navigateur, sur téléphone comme sur ordinateur, sans boutique d'applications.",
   },
   {
     icon: TrendingUpIcon,
     title: "Évolutivité",
     text: "Commencer simplement et faire évoluer l'établissement progressivement.",
-  },
-  {
-    icon: ShieldIcon,
-    title: "Sécurité",
-    text: "Une architecture conçue pour protéger les données scolaires.",
   },
 ];
 

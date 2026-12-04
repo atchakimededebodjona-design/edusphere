@@ -32,8 +32,9 @@ export function Hero() {
           </h1>
 
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-slate-600">
-            Élèves, présences, notes, bulletins, frais scolaires et caisse : EduLinkage réunit toute la
-            gestion de votre école et relie la direction, les enseignants et les parents.
+            Élèves, emploi du temps, présences, notes, bulletins, frais scolaires et caisse : EduLinkage réunit toute
+            la gestion de votre école et relie la direction, les enseignants, les parents et les élèves. L&apos;appel,
+            les notes et la caisse continuent même quand internet est coupé.
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">

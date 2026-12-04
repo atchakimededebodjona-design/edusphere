@@ -102,8 +102,8 @@ export function PricingSection({ pricing }: { pricing: PublicPricing | null }) {
                     <div>
                       <p className="font-semibold text-brand-text">Tout est inclus</p>
                       <p className="mt-1 text-sm leading-relaxed text-slate-600">
-                        Toutes les fonctionnalités et tous les comptes (direction, enseignants, parents) sont compris
-                        dans l&apos;abonnement, ainsi que les mises à jour.
+                        Toutes les fonctionnalités et tous les comptes (direction, personnel, enseignants, parents, élèves)
+                        sont compris dans l&apos;abonnement, ainsi que les mises à jour.
                       </p>
                     </div>
                   </div>

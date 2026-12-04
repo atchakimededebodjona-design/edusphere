@@ -1,4 +1,4 @@
-import { BellIcon, CheckCircleIcon, ClipboardCheckIcon } from "@/components/landing/icons";
+import { BellIcon, CheckCircleIcon, ClipboardCheckIcon, ClockIcon } from "@/components/landing/icons";
 
 // Composition UI purement illustrative — aucun appel API, aucune donnée réelle. Les chiffres et
 // noms ci-dessous sont fictifs et génériques par construction (pas une vraie école, pas de vraies
@@ -104,6 +104,11 @@ export function DashboardMockup() {
             text="Bulletin publié — Terminale A"
             time="Il y a 1 h"
           />
+          <MockNotifRow
+            icon={<ClockIcon className="h-3.5 w-3.5" />}
+            text="Emploi du temps modifié — 6e A"
+            time="Il y a 2 h"
+          />
         </div>
       </div>
 
@@ -123,7 +128,7 @@ export function DashboardMockup() {
 
       <div
         aria-hidden="true"
-        className="absolute -right-4 bottom-8 hidden animate-float rounded-xl border border-slate-100 bg-white px-4 py-3 shadow-lg motion-reduce:animate-none sm:block"
+        className="absolute -bottom-10 -right-4 hidden animate-float rounded-xl border border-slate-100 bg-white px-4 py-3 shadow-lg motion-reduce:animate-none sm:block"
         style={{ animationDelay: "1.1s" }}
       >
         <div className="flex items-center gap-2">

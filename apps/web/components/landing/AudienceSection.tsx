@@ -5,22 +5,22 @@ const AUDIENCES = [
   {
     icon: LayersIcon,
     title: "Directeur",
-    text: "Pilotez votre établissement avec une vision claire.",
+    text: "Effectifs, présences, résultats, finances et emploi du temps : vous pilotez toute l'école.",
   },
   {
     icon: BookOpenIcon,
     title: "Enseignant",
-    text: "Organisez vos classes, présences, notes et activités.",
+    text: "Votre emploi du temps, l'appel et les notes de vos classes, même sans internet.",
   },
   {
     icon: UsersIcon,
     title: "Parent",
-    text: "Suivez la scolarité de votre enfant depuis votre espace.",
+    text: "Emploi du temps, présences, notes, bulletins et frais de votre enfant, sur votre téléphone.",
   },
   {
     icon: GraduationCapIcon,
     title: "Élève",
-    text: "Accédez à vos informations scolaires au même endroit.",
+    text: "Votre propre espace : emploi du temps, notes, moyennes, frais et annonces de l'école.",
   },
 ];
 

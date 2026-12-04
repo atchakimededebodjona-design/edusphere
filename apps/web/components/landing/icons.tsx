@@ -185,6 +185,52 @@ export function GiftIcon({ className = base }: IconProps) {
   );
 }
 
+export function ClockIcon({ className = base }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className={className} aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 7v5l3 2" />
+    </svg>
+  );
+}
+
+export function UploadIcon({ className = base }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className={className} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 15V4M8 8l4-4 4 4" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+    </svg>
+  );
+}
+
+export function SmartphoneIcon({ className = base }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className={className} aria-hidden="true">
+      <rect x="7" y="2.5" width="10" height="19" rx="2.5" />
+      <path strokeLinecap="round" d="M11 18.5h2" />
+    </svg>
+  );
+}
+
+export function WifiOffIcon({ className = base }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className={className} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4 4l16 16" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M8.5 15.5a5 5 0 0 1 6 -0.6M5.5 12.2a9.5 9.5 0 0 1 4.2-2.4M14 9.7a9.5 9.5 0 0 1 4.5 2.5M2.5 8.8a14 14 0 0 1 4.3-2.6M10.5 5.1a14 14 0 0 1 11 3.7" />
+      <path strokeLinecap="round" d="M12 19h.01" />
+    </svg>
+  );
+}
+
+export function BuildingIcon({ className = base }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className={className} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4 21V6l8-3v18M12 9l8 2v10M2 21h20" />
+      <path strokeLinecap="round" d="M8 9v.01M8 13v.01M8 17v.01M16 14v.01M16 18v.01" />
+    </svg>
+  );
+}
+
 export function WalletIcon({ className = base }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className={className} aria-hidden="true">

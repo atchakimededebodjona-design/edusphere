@@ -2,39 +2,49 @@ import { ScrollReveal } from "@/components/landing/ScrollReveal";
 import {
   BellIcon,
   BookOpenIcon,
-  CalendarIcon,
+  BuildingIcon,
   ChartBarIcon,
   CheckCircleIcon,
   ClipboardCheckIcon,
+  ClockIcon,
   CreditCardIcon,
   FolderIcon,
   GraduationCapIcon,
   LayersIcon,
   MessageSquareIcon,
   ShieldIcon,
+  SmartphoneIcon,
   TrendingUpIcon,
+  UploadIcon,
   UsersIcon,
+  WalletIcon,
+  WifiOffIcon,
 } from "@/components/landing/icons";
 
-// Uniquement des modules en service en production (2026-11-16) : aucune fonctionnalité « à venir »
-// n'est affichée. Chaque libellé décrit ce que l'école peut faire aujourd'hui.
+// Uniquement des modules en service en production (revu le 2026-12-04) : aucune fonctionnalité « à venir »
+// n'est affichée. Chaque libellé décrit ce que l'école peut faire aujourd'hui. Les alertes sur téléphone
+// concernent les annonces (API : notifications/push.py), jamais toutes les notifications.
 const FEATURES: { icon: typeof UsersIcon; title: string; text: string }[] = [
-  { icon: UsersIcon, title: "Élèves et inscriptions", text: "Fiches élèves, inscriptions par classe, passages en masse." },
-  { icon: GraduationCapIcon, title: "Enseignants", text: "Affectations et espace enseignant dédié." },
+  { icon: UsersIcon, title: "Élèves et inscriptions", text: "Fiches avec photo, classes, réinscriptions en masse." },
+  { icon: UploadIcon, title: "Import de vos listes", text: "Votre fichier Excel repris, avec vos propres matricules." },
+  { icon: GraduationCapIcon, title: "Enseignants", text: "Affectations par classe et espace dédié." },
   { icon: LayersIcon, title: "Classes et matières", text: "Années scolaires, périodes, niveaux, classes." },
+  { icon: ClockIcon, title: "Emploi du temps", text: "La semaine de chaque classe, conflits signalés." },
   { icon: ClipboardCheckIcon, title: "Présences", text: "Appel par classe, retards, taux de présence." },
   { icon: ChartBarIcon, title: "Notes et évaluations", text: "Saisie des notes et moyennes calculées." },
   { icon: BookOpenIcon, title: "Bulletins PDF", text: "Générés en un clic, avec QR code de vérification." },
   { icon: CreditCardIcon, title: "Frais scolaires", text: "Échéanciers, paiements, reçus et impayés." },
-  { icon: FolderIcon, title: "Caisse de l'école", text: "Ouverture, mouvements et clôture de caisse." },
+  { icon: WalletIcon, title: "Caisse de l'école", text: "Compte caissier, comptage des billets, clôture." },
   { icon: BellIcon, title: "Rappels d'impayés", text: "Les parents sont prévenus des frais en retard." },
-  { icon: MessageSquareIcon, title: "Annonces", text: "Informez parents et enseignants en un message." },
-  { icon: BellIcon, title: "Notifications", text: "Chacun est averti de ce qui le concerne." },
-  { icon: CheckCircleIcon, title: "Portail parents", text: "Présences, notes, bulletins et frais de l'enfant." },
+  { icon: WifiOffIcon, title: "Sans internet", text: "Appel, notes et caisse continuent hors connexion." },
+  { icon: MessageSquareIcon, title: "Annonces", text: "Aux parents, aux enseignants, au personnel ou aux élèves." },
+  { icon: SmartphoneIcon, title: "Alertes sur téléphone", text: "Vos annonces s'affichent, même application fermée." },
+  { icon: CheckCircleIcon, title: "Espace parent", text: "Emploi du temps, présences, notes, bulletins et frais." },
+  { icon: GraduationCapIcon, title: "Espace élève", text: "Emploi du temps, notes, moyennes, frais et annonces." },
   { icon: TrendingUpIcon, title: "Tableaux de bord", text: "Les chiffres clés de l'établissement." },
-  { icon: ShieldIcon, title: "Journal d'activité", text: "Qui a fait quoi, et quand, dans l'école." },
-  { icon: UsersIcon, title: "Comptes et rôles", text: "Chacun n'accède qu'à ce qui le concerne." },
-  { icon: CalendarIcon, title: "Plusieurs établissements", text: "Un groupe scolaire, plusieurs écoles." },
+  { icon: FolderIcon, title: "Journal d'activité", text: "Qui a fait quoi, et quand, dans l'école." },
+  { icon: ShieldIcon, title: "Comptes et rôles", text: "Chacun n'accède qu'à ce qui le concerne." },
+  { icon: BuildingIcon, title: "Plusieurs établissements", text: "Un groupe scolaire, plusieurs écoles." },
 ];
 
 export function FeatureGrid() {

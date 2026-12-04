@@ -18,7 +18,7 @@ const TRUST_POINTS = [
   {
     icon: FolderIcon,
     title: "Sauvegardes",
-    text: "Des sauvegardes régulières protègent les données de l'établissement.",
+    text: "Chaque nuit, une copie chiffrée des données est conservée hors du serveur.",
   },
 ];
 

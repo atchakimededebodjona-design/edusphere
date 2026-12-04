@@ -18,7 +18,6 @@ const COLUMNS = [
   {
     title: "EduLinkage",
     links: [
-      { label: "Devenir partenaire", href: "#partenaires" },
       { label: "À propos", href: "#a-propos" },
       { label: "Connexion", href: "/login" },
     ],
