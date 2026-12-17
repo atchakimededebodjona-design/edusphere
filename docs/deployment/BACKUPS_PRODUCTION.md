@@ -1,6 +1,6 @@
 # Sauvegardes de production — état et surveillance
 
-État vérifié sur le serveur le 2026-12-02.
+État vérifié sur le serveur le 2026-12-02. Anciennes copies en clair effacées de Backblaze le 2026-12-17.
 
 ## Ce qui est sauvegardé, et quand
 
@@ -12,7 +12,7 @@
 
 - **Chaque nuit à 02:30 UTC** (plus 15 minutes au hasard) : `edusphere-backup.timer` lance `scripts/backup-all.sh` avec l'utilisateur `edusphere`. Ces deux unités sont sur le serveur, pas dans ce dépôt.
 - **Accès à Backblaze** : `rclone`, configuration dans `/home/edusphere/.config/rclone/rclone.conf`, jamais dans le dépôt.
-- **Sur Backblaze, rien n'est jamais effacé** par ces scripts.
+- **Sur Backblaze, rien n'est jamais effacé** par ces scripts. Le seul effacement, celui des copies d'avant le chiffrement, a été fait à la main : voir [plus bas](#effacement-des-copies-davant-le-chiffrement-2026-12-17).
 
 ## Chiffrement (2026-12-02)
 
@@ -102,8 +102,36 @@ rm -r /etc/systemd/system/edusphere-backup.service.d /etc/systemd/system/edusphe
 systemctl daemon-reload
 ```
 
+## Effacement des copies d'avant le chiffrement (2026-12-17)
+
+Fait avec l'accord de l'exploitant, après 15 nuits de copies chiffrées.
+
+- **Avant** : essai de restauration complet (`edusphere-backup-check.service`) réussi sur la copie chiffrée du 2026-12-17 à 02:32 UTC, 7 nuits sur 7.
+- **Effacé**, à la racine de `edulinkage-backups` seulement : 261 fichiers en clair, du 2026-09-09 au 2026-12-02, soit 415 Mo :
+  - 66 copies de la base (`edulinkage_<date>.dump`, dont 4 sous l'ancien nom `edusphere_<date>.dump`) ;
+  - 65 archives des fichiers (`storage_<date>.tar.gz`) ;
+  - 130 empreintes `.sha256`.
+- **Effacement définitif** (`--b2-hard-delete`) : Backblaze n'en garde pas de version masquée. Contrôle fait avec `--b2-versions` : plus aucune copie en clair à la racine.
+- **Gardé** : toutes les copies chiffrées (16 nuits de base, de fichiers et de réglages), et les dossiers `checksums/`, `manifests/`, `postgres/`, `storage/`, `recuperation-2026-11-08/`, `s7-c-2026-11-12/` et `s7-priorite1-2026-11-12/`. Ces dossiers sont des copies de l'ordinateur de développement d'avant la mise en production, qui n'existent nulle part ailleurs.
+- **Après** : 134 objets, 1,086 Gio.
+
+Méthode, en deux temps (console du serveur, en root) : la liste exacte est écrite d'abord, puis seule cette liste est effacée.
+
+```bash
+B2=backblaze-edulinkage:edulinkage-backups
+# 1. Liste des copies en clair de la racine : jamais un nom contenant « gpg », jamais un dossier
+runuser -u edusphere -- rclone lsf "$B2" --files-only --max-depth 1 | grep -v gpg \
+  | grep -E '^((edulinkage|edusphere)_[0-9]{8}T[0-9]{6}Z?\.dump|storage_[0-9]{8}T[0-9]{6}Z?\.tar\.gz)(\.sha256)?$' \
+  > /var/tmp/b2-en-clair.txt
+# 2. Effacement définitif de cette liste seulement, puis contrôle (versions masquées comprises)
+runuser -u edusphere -- rclone delete "$B2" --files-from /var/tmp/b2-en-clair.txt --b2-hard-delete
+runuser -u edusphere -- rclone lsf "$B2" --files-only --max-depth 1 --b2-versions | grep -v gpg
+```
+
+**Coller dans la console de l'hébergeur** : le collage ajoute des caractères invisibles devant la première ligne et un `~` après la dernière. La première commande échoue alors, et un `fi` final devient `fi~`, ce qui laisse le bloc ouvert (invite `>`). Commencer chaque bloc par une ligne `)` seule : l'erreur de syntaxe est voulue et annule aussi un bloc resté ouvert, sans rien exécuter. Le finir par `echo fin`.
+
 ## Ce qui n'est pas encore couvert
 
-- **Copies d'avant le chiffrement** : toujours en clair sur Backblaze. Le message du lundi en donne le nombre. Leur effacement demande l'accord de l'exploitant, une fois assez de nuits chiffrées.
+- **Anciens dossiers sur Backblaze** (voir ci-dessus) : pas chiffrés, gardés volontairement. Les chiffrer sur place ou les effacer demande l'accord de l'exploitant.
 - **Statistiques du site** (base `umami`) : pas sauvegardées.
-- **Effacement des vieilles copies sur Backblaze** : aucun. Environ 18 Mo par nuit le 2026-12-02 ; le message du lundi donne l'espace occupé.
+- **Effacement des vieilles copies sur Backblaze** : aucun effacement automatique. Environ 18 Mo par nuit ; le message du lundi donne l'espace occupé (1,086 Gio le 2026-12-17). Si une copie de la base en clair réapparaissait à la racine, ce message en donnerait le nombre.
